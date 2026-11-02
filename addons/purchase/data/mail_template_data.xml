@@ -1,0 +1,107 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="email_template_edi_purchase" model="mail.template">
+            <field name="name">Purchase: Request For Quotation</field>
+            <field name="model_id" ref="purchase.model_purchase_order"/>
+            <field name="subject">{{ object.company_id.name }} Order (Ref {{ object.name or 'n/a' }})</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">Sent manually to vendor to request a quotation</field>
+            <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Request for quotation from <t t-out="object.company_id.name or ''">YourCompany</t></h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or ''">Brandon Freeman</b><t t-if="object.partner_id.parent_id"> (<t t-out="object.partner_id.parent_id.name or ''">Azure Interior</t>)</t>,
+        attached is a request for quotation <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">P00015</b>
+        <t t-if="object.partner_ref">with reference <b style="color:#111c2d;font-weight:600" t-out="object.partner_ref or ''">REF_XXX</b></t>
+        from <t t-out="object.company_id.name or ''">YourCompany</t>.
+        Accept it to let us know you can supply it.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-att-href="object.get_confirm_url(confirm_type='reception')" target="_blank" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">Accept</a></td></tr></table>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        Cannot supply it? <a t-att-href="object.get_confirm_url(confirm_type='decline')" target="_blank" style="color:#111c2d;text-decoration:underline">Decline</a> the request.
+    </p>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Questions? Reply to this email and we will get back to you.</p>
+    <div style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        Best regards,
+        <t t-if="not is_html_empty(object.user_id.signature)">
+            <br/>
+            <t t-out="object.user_id.signature or ''">--<br/>Mitchell Admin</t>
+        </t>
+    </div>
+</div></field>
+            <field name="report_template_ids" eval="[(4, ref('purchase.report_purchase_quotation'))]"/>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="email_template_edi_purchase_done" model="mail.template">
+            <field name="name">Purchase: Purchase Order</field>
+            <field name="model_id" ref="purchase.model_purchase_order"/>
+            <field name="subject">{{ object.company_id.name }} Order (Ref {{ object.name or 'n/a' }})</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">Sent to vendor with the purchase order in attachment</field>
+            <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Purchase order from <t t-out="object.company_id.name or ''">YourCompany</t></h1>
+    <p style="margin:0 0 20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or ''">Brandon Freeman</b><t t-if="object.partner_id.parent_id"> (<t t-out="object.partner_id.parent_id.name or ''">Azure Interior</t>)</t>,
+        attached is purchase order <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">P00015</b>
+        <t t-if="object.partner_ref">with reference <b style="color:#111c2d;font-weight:600" t-out="object.partner_ref or ''">REF_XXX</b></t>
+        for <b style="color:#111c2d;font-weight:600" t-out="format_amount(object.amount_total, object.currency_id) or ''">$ 10.00</b>
+        from <t t-out="object.company_id.name or ''">YourCompany</t>.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Order</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="object.name or ''">P00015</t></td></tr>
+        <tr t-if="object.partner_ref"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Your reference</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="object.partner_ref or ''">REF_XXX</t></td></tr>
+        <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Amount</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="format_amount(object.amount_total, object.currency_id) or ''">$ 10.00</t></td></tr>
+        <tr t-if="object.date_planned"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Expected receipt</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="format_date(object.date_planned) or ''">05/05/2021</t></td></tr>
+    </table>
+    <p t-if="object.date_planned" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        The receipt is expected for <b style="color:#111c2d;font-weight:600" t-out="format_date(object.date_planned) or ''">05/05/2021</b>.
+        Could you please acknowledge the receipt of this order?
+    </p>
+    <div t-if="not is_html_empty(object.user_id.signature)" style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div></field>
+            <field name="report_template_ids" eval="[(4, ref('purchase.action_report_purchase_order'))]"/>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="email_template_edi_purchase_reminder" model="mail.template">
+            <field name="name">Purchase: Vendor Reminder</field>
+            <field name="model_id" ref="purchase.model_purchase_order"/>
+            <field name="email_from">{{ (object.user_id.email_formatted or user.email_formatted) }}</field>
+            <field name="subject">{{ object.company_id.name }} Order (Ref {{ object.name or 'n/a' }})</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">Sent to vendors before expected arrival, based on the purchase order setting</field>
+            <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Delivery reminder for <t t-out="object.name or ''">P00015</t></h1>
+    <p style="margin:0 0 20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or ''">Brandon Freeman</b><t t-if="object.partner_id.parent_id"> (<t t-out="object.partner_id.parent_id.name or ''">Azure Interior</t>)</t>,
+        this is a reminder that the delivery of purchase order <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">P00015</b>
+        <t t-if="object.partner_ref"><b style="color:#111c2d;font-weight:600">(<t t-out="object.partner_ref or ''">REF_XXX</t>)</b></t>
+        is expected for
+        <t t-if="object.date_planned"><b style="color:#111c2d;font-weight:600" t-out="format_date(object.date_planned) or ''">05/05/2021</b>.</t>
+        <t t-else=""><b style="color:#111c2d;font-weight:600">undefined</b>.</t>
+        Could you please confirm it will be delivered on time?
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Order</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="object.name or ''">P00015</t></td></tr>
+        <tr t-if="object.partner_ref"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Your reference</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="object.partner_ref or ''">REF_XXX</t></td></tr>
+        <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Expected on</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-if="object.date_planned" t-out="format_date(object.date_planned) or ''">05/05/2021</t><t t-else="">undefined</t></td></tr>
+    </table>
+    <div t-if="not is_html_empty(object.user_id.signature)" style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div></field>
+            <field name="report_template_ids" eval="[(4, ref('purchase.action_report_purchase_order'))]"/>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+    </data>
+</odoo>

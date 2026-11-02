@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- Standalone emails (no notification layout): each carries the SmartMy shell -->
+    <template id="reset_password_email" name="User Reset Password">
+<t t-set="company" t-value="object.company_id or user.company_id"/>
+<t t-set="erp_name" t-value="company.env['ir.http'].sudo()._get_erp_name()"/>
+<t t-set="signup_url" t-value="object.partner_id._get_signup_url()"/>
+<div style="margin:0;padding:0;background-color:#f8fafd">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
+  <tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td class="o_email_logo">
+      <img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (company.get_base_url(), company.id)"
+           height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/>
+      <span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="erp_name"/>
+    </td>
+    <td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/>
+  </tr></table></td></tr>
+  <tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Set a new password</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">Marc Demo</b>, someone asked to reset the password of the account linked to this email.
+        Press the button to choose a new one. The link works for
+        <b style="color:#111c2d;font-weight:600"><t t-out="user.env['ir.config_parameter'].sudo().get_param('auth_signup.reset_password.validity.hours',4)"/> hours</b>.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff">
+        <a t-att-href="signup_url" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">Set new password</a>
+    </td></tr></table>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Didn't ask? Ignore this email; your password stays the same.</p>
+    <div t-if="user.signature" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="user.signature">--<br/>Mitchell Admin</t>
+    </div>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#526b7a">Button not working? Paste this link into your browser:<br/>
+        <span style="font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:#111c2d;word-break:break-all" t-out="signup_url or ''"/>
+    </p>
+  </td></tr>
+  <tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a">
+    <p style="margin:0 0 8px">You got this because a password reset was asked for your <t t-out="company.name or ''">YourCompany</t> login.</p>
+    <p style="margin:0 0 8px"><t t-out="company.name or ''">YourCompany</t><t t-if="company.phone"> · <t t-out="company.phone">+1 650-123-4567</t></t><t t-if="company.email"> · <a t-att-href="'mailto:%s' % company.email" style="color:#526b7a;text-decoration:underline" t-out="company.email">info@yourcompany.com</a></t><t t-if="company.website"> · <a t-att-href="'%s' % company.website" style="color:#526b7a;text-decoration:underline" t-out="company.website">http://www.example.com</a></t></p>
+    <p style="margin:0">Sent by <t t-out="erp_name"/></p>
+  </td></tr>
+</table></td></tr></table></div>
+    </template>
+
+    <template id="alert_login_new_device" name="Alert Login with new Device">
+<t t-set="company" t-value="object.company_id or user.company_id"/>
+<t t-set="erp_name" t-value="company.env['ir.http'].sudo()._get_erp_name()"/>
+<div style="margin:0;padding:0;background-color:#f8fafd">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
+  <tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td class="o_email_logo">
+      <img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (company.get_base_url(), company.id)"
+           height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/>
+      <span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="erp_name"/>
+    </td>
+    <td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/>
+  </tr></table></td></tr>
+  <tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">New sign-in to your account</h1>
+    <p style="margin:0 0 20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">Marc Demo</b>, a new device was used to sign in to your account.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Date</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="format_datetime(login_date, dt_format='long')">day, month dd, yyyy - hh:mm:ss (GMT)</td>
+        </tr>
+        <tr t-if="location_address">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Location</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="location_address">City, Region, Country</td>
+        </tr>
+        <tr t-if="useros">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Platform</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="useros">OS</td>
+        </tr>
+        <tr t-if="browser">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Browser</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="browser">Browser</td>
+        </tr>
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">IP address</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="ip_address">111.222.333.444</td>
+        </tr>
+    </table>
+    <p style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;font-weight:600;color:#111c2d">Was this you? Then nothing to do; you can ignore this email.</p>
+    <p style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">If you don't recognise it, change your password now.</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0"><tr><td align="center" bgcolor="#f0487a" style="border-radius:8px;background-color:#f0487a">
+        <a t-attf-href="{{ object.get_base_url() }}/web/reset_password" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">Reset my password</a>
+    </td></tr></table>
+  </td></tr>
+  <tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a">
+    <p style="margin:0 0 8px">You got this because a new device signed in to your <t t-out="company.name or ''">YourCompany</t> account.</p>
+    <p style="margin:0 0 8px"><t t-out="company.name or ''">YourCompany</t></p>
+    <p style="margin:0">Sent by <t t-out="erp_name"/></p>
+  </td></tr>
+</table></td></tr></table></div>
+    </template>
+
+</odoo>

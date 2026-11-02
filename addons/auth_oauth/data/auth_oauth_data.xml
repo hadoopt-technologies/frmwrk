@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- No "Log in with Odoo.com": remove the provider from databases created before it was dropped -->
+    <delete model="auth.oauth.provider" search="[('auth_endpoint', '=', 'https://accounts.odoo.com/oauth2/auth')]"/>
+
+    <data noupdate="1">
+        <record id="provider_facebook" model="auth.oauth.provider">
+            <field name="name">Facebook Graph</field>
+            <field name="auth_endpoint">https://www.facebook.com/dialog/oauth</field>
+            <field name="scope">public_profile,email</field>
+            <field name="validation_endpoint">https://graph.facebook.com/me</field>
+            <field name="data_endpoint">https://graph.facebook.com/me?fields=id,name,email</field>
+            <field name="css_class">fa fa-fw fa-facebook-square</field>
+            <field name="body">Log in with Facebook</field>
+        </record>
+        <record id="provider_google" model="auth.oauth.provider">
+            <field name="name">Google OAuth2</field>
+            <field name="auth_endpoint">https://accounts.google.com/o/oauth2/auth</field>
+            <field name="scope">openid profile email</field>
+            <field name="validation_endpoint">https://www.googleapis.com/oauth2/v3/userinfo</field>
+            <field name="css_class">fa fa-fw fa-google</field>
+            <field name="body">Log in with Google</field>
+        </record>
+    </data>
+</odoo>

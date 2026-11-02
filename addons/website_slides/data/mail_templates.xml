@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo><data noupdate="1">
+        <!-- QWeb templates -->
+        <!-- Note: mail_notification_channel_invite: record should be a slide.channel.partner record -->
+        <template id="mail_notification_channel_invite">
+<t t-set="font" t-value="&quot;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;&quot;"/>
+<t t-set="erp_name" t-value="company.env['ir.http'].sudo()._get_erp_name()"/>
+<div style="margin:0;padding:0;background-color:#f8fafd">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
+    <!-- HEADER: the logo, the organisation -->
+    <tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+        <td class="o_email_logo">
+            <img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (company.get_base_url(), company.id)"
+                 height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/>
+            <span t-else="" t-attf-style="{{ font }}font-size:17px;font-weight:700;color:#111c2d" t-out="erp_name"/>
+        </td>
+        <td align="right" t-attf-style="{{ font }}font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/>
+    </tr></table></td></tr>
+    <!-- CONTENT -->
+    <tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+        <div t-attf-style="{{ font }}font-size:13px;line-height:1.4;color:#526b7a">Your <t t-out="model_description or 'document'"/></div>
+        <h1 t-attf-style="margin:2px 0 20px;{{ font }}font-size:22px;line-height:1.3;font-weight:600;color:#111c2d"
+            t-out="message.record_name and message.record_name.replace('/','-') or ''"/>
+        <div t-attf-style="{{ font }}font-size:15px;line-height:1.5;color:#526b7a"><t t-out="message.body"/></div>
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff">
+            <a t-att-href="record.invitation_link" t-attf-style="display:inline-block;padding:12px 24px;{{ font }}font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">
+                <t t-if="enroll_mode">Start the course</t><t t-else="">Get started</t>
+            </a>
+        </td></tr></table>
+        <p t-attf-style="margin:0 0 16px;{{ font }}font-size:15px;line-height:1.5;color:#526b7a">Enjoy this exclusive content.</p>
+        <div t-if="signature" t-attf-style="margin:16px 0 0;{{ font }}font-size:14px;line-height:1.5;color:#526b7a" t-out="signature"/>
+    </td></tr>
+    <!-- FOOTER -->
+    <tr><td t-attf-style="{{ font }}padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a">
+        <p style="margin:0 0 8px">You got this because you were invited to a course by <t t-out="company.name"/>.</p>
+        <p style="margin:0 0 8px">
+            <t t-out="company.name"/><t t-if="company.phone"> · <t t-out="company.phone"/></t>
+            <t t-if="company.email"> · <a t-att-href="'mailto:%s' % company.email" style="color:#526b7a;text-decoration:underline" t-out="company.email"/></t>
+            <t t-if="company.website"> · <a t-att-href="'%s' % company.website" style="color:#526b7a;text-decoration:underline" t-out="company.website"/></t>
+        </p>
+        <p style="margin:0">Sent by <t t-out="erp_name"/></p>
+    </td></tr>
+</table>
+</td></tr></table>
+</div>
+        </template>
+</data></odoo>

@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <record id="mail_template_user_input_invite" model="mail.template">
+            <field name="name">Survey: Invite</field>
+            <field name="model_id" ref="model_survey_user_input" />
+            <field name="subject">Participate to {{ object.survey_id.display_name }} survey</field>
+            <field name="email_from">{{ user.email_formatted }}</field>
+            <field name="email_to">{{ (object.partner_id.email_formatted or object.email) }}</field>
+            <field name="description">Sent to participant when you share a survey</field>
+            <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">
+        <t t-if="object.survey_id.certification">You are invited to take a certification</t>
+        <t t-else="">Your answers are wanted</t>
+    </h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or 'participant'">participant</b>,
+        <t t-if="object.survey_id.certification">
+            you have been invited to take a new certification: <b style="color:#111c2d;font-weight:600" t-out="object.survey_id.display_name or ''">Feedback Form</b>.
+        </t>
+        <t t-else="">
+            we are conducting a survey, <b style="color:#111c2d;font-weight:600" t-out="object.survey_id.display_name or ''">Feedback Form</b>, and your response would be appreciated.
+        </t>
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-att-href="(object.get_start_url())" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">
+        <t t-if="object.survey_id.certification">Start the certification</t>
+        <t t-else="">Start the survey</t>
+    </a></td></tr></table>
+    <p t-if="object.deadline" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        Please answer the survey by <b style="color:#111c2d;font-weight:600" t-out="format_date(object.deadline) or ''">05/05/2021</b>. After that date, the link no longer works.
+    </p>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-if="object.survey_id.certification">We wish you good luck!</t>
+        <t t-else="">Thank you in advance for your participation.</t>
+    </p>
+</div>
+            </field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <!-- Certification Email template -->
+        <record id="mail_template_certification" model="mail.template">
+            <field name="name">Survey: Certification Success</field>
+            <field name="model_id" ref="survey.model_survey_user_input"/>
+            <field name="subject">Certification: {{ object.survey_id.display_name }}</field>
+            <field name="email_from">{{ (object.survey_id.create_uid.email_formatted or user.email_formatted or user.company_id.catchall_formatted) }}</field>
+            <field name="email_to">{{ (object.partner_id.email_formatted or object.email) }}</field>
+            <field name="description">Sent to participant if they succeeded the certification</field>
+            <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">You passed: <t t-out="object.survey_id.display_name or ''">Feedback Form</t></h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Congratulations <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or 'participant'">participant</b>, you passed the test with a score of
+        <b style="color:#111c2d;font-weight:600"><t t-out="object.scoring_percentage"/>%</b>.
+    </p>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Your <b style="color:#111c2d;font-weight:600" t-out="object.survey_id.display_name or ''">Furniture Creation</b> certification is attached to this email.
+    </p>
+</div>
+            </field>
+            <field name="report_template_ids" eval="[(4, ref('survey.certification_report'))]"/>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+    </data>
+</odoo>

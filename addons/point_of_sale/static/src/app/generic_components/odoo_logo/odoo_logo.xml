@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates id="template" xml:space="preserve">
+    <t t-name="point_of_sale.OdooLogo">
+        <div t-attf-class="{{ props.class }}" t-attf-style="{{ props.style }}">
+            <img src="/web/static/img/logo.png" alt="SmartMy" class="w-100"
+                t-attf-style="{{ props.monochrome ? 'filter: brightness(0) invert(1);' : '' }}"/>
+        </div>
+    </t>
+</templates>

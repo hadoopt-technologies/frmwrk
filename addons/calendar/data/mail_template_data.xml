@@ -1,0 +1,382 @@
+<?xml version="1.0"?>
+<odoo>
+    <data noupdate="1">
+        <record id="calendar_template_meeting_invitation" model="mail.template">
+            <field name="name">Calendar: Meeting Invitation</field>
+            <field name="model_id" ref="calendar.model_calendar_attendee"/>
+            <field name="subject">Invitation to {{ object.event_id.name }}</field>
+            <field name="email_from">{{ (object.event_id.user_id.email_formatted or user.email_formatted or '') }}</field>
+            <field name="email_to">{{ ('' if object.partner_id.email and object.partner_id.email == object.email else object.email) }}</field>
+            <field name="partner_to">{{ object.partner_id.id if object.partner_id.email and object.partner_id.email == object.email else False }}</field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="description">Invitation email to new attendees</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="colors" t-value="{'needsAction': '#7b8893', 'accepted': '#00a78f', 'tentative': '#c27c00', 'declined': '#f0487a'}"/>
+    <t t-set="customer" t-value=" object.event_id.find_partner_customer()"/>
+    <t t-set="target_responsible" t-value="object.partner_id == object.event_id.partner_id"/>
+    <t t-set="target_customer" t-value="object.partner_id == customer"/>
+    <t t-set="recurrent" t-value="object.recurrence_id and not ctx.get('calendar_template_ignore_recurrence')"/>
+
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">
+        <t t-if="not target_responsible">You are invited to <t t-out="object.event_id.name or ''">Follow-up for Project proposal</t></t>
+        <t t-else="">Your meeting <t t-out="object.event_id.name or ''">Follow-up for Project proposal</t> is booked</t>
+    </h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.common_name or ''">Wood Corner</b>,
+        <t t-if="not target_responsible">
+            <t t-if="not object.event_id.user_id.active">
+                you have been invited by Customer to the <b style="color:#111c2d;font-weight:600" t-out="object.event_id.name or ''">Follow-up for Project proposal</b> meeting.
+            </t>
+            <t t-else="">
+                <b style="color:#111c2d;font-weight:600" t-out="object.event_id.user_id.partner_id.name or ''">Colleen Diaz</b> invited you to the <b style="color:#111c2d;font-weight:600" t-out="object.event_id.name or ''">Follow-up for Project proposal</b> meeting.
+            </t>
+        </t>
+        <t t-else="">
+            your meeting <b style="color:#111c2d;font-weight:600" t-out="object.event_id.name or ''">Follow-up for Project proposal</b> has been booked.
+        </t>
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-attf-href="/calendar/meeting/view?token={{object.access_token}}&amp;id={{object.event_id.id}}" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">View the meeting</a></td></tr></table>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Details</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Date</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="format_datetime(dt=object.event_id.start, tz=object.mail_tz if not object.event_id.allday else None, dt_format='EEEE', lang_code=object.env.lang) or ''">Tuesday</t>,
+                <t t-out="format_datetime(dt=object.event_id.start, tz=object.mail_tz if not object.event_id.allday else None, dt_format='d', lang_code=object.env.lang) or ''">4</t>
+                <t t-out="format_datetime(dt=object.event_id.start, tz=object.mail_tz if not object.event_id.allday else None, dt_format='MMMM y', lang_code=object.env.lang) or ''">May 2021</t>
+            </td>
+        </tr>
+        <tr t-if="not object.event_id.allday">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Time</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="format_time(time=object.event_id.start, tz=object.mail_tz, time_format='short', lang_code=object.env.lang) or ''">11:00 AM</t>
+                <t t-if="object.mail_tz">(<t t-out="object.mail_tz or ''">Europe/Brussels</t>)</t>
+            </td>
+        </tr>
+        <tr t-if="recurrent">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Repeats</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.recurrence_id.get_recurrence_name()">Every 1 Weeks, for 3 events</td>
+        </tr>
+        <tr t-if="not object.event_id.allday and object.event_id.duration">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Duration</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="('%dH%02d' % (object.event_id.duration,round(object.event_id.duration*60)%60)) or ''">0H30</td>
+        </tr>
+        <tr t-if="object.event_id.location">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Location</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.event_id.location or ''">Bruxelles</t>
+                <a target="_blank" t-if="not is_online or is_online and object.event_id.location != object.event_id.appointment_type_id.location_id.name" t-attf-href="http://maps.google.com/maps?oi=map&amp;q={{object.event_id.location}}" style="color:#111c2d;text-decoration:underline">(View map)</a>
+            </td>
+        </tr>
+        <tr t-if="object.event_id.videocall_location">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">How to join</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-if="object.get_base_url() in object.event_id.videocall_location">Join the video call:</t>
+                <t t-else="">Join at</t><br/>
+                <a t-att-href="object.event_id.videocall_location" target="_blank" style="color:#111c2d;text-decoration:underline" t-out="object.event_id.videocall_location or ''">www.mycompany.com/calendar/join_videocall/xyz</a>
+            </td>
+        </tr>
+    </table>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Attendees</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr t-foreach="object.event_id.attendee_ids" t-as="attendee">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d;vertical-align:top">
+                <span t-attf-style="color:{{ colors.get(attendee.state) or '#7b8893' }};font-size:14px">&#9679;</span>&#160;
+                <t t-if="attendee.common_name != object.common_name">
+                    <span t-out="attendee.common_name or ''">Mitchell Admin</span>
+                </t>
+                <t t-else="">
+                    <span>You</span>
+                </t>
+            </td>
+        </tr>
+    </table>
+    <t t-if="not is_html_empty(object.event_id.description)">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Description of the event</div>
+        <div style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a" t-out="object.event_id.description">Internal meeting for discussion for new pricing for product and services.</div>
+    </t>
+    <div t-if="object.event_id.user_id.signature" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.event_id.user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+            </field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="calendar_template_meeting_changedate" model="mail.template">
+            <field name="name">Calendar: Date Updated</field>
+            <field name="model_id" ref="calendar.model_calendar_attendee"/>
+            <field name="subject">{{ object.event_id.name }}: Date updated</field>
+            <field name="email_from">{{ (object.event_id.user_id.email_formatted or user.email_formatted or '') }}</field>
+            <field name="email_to">{{ ('' if object.partner_id.email and object.partner_id.email == object.email else object.email) }}</field>
+            <field name="partner_to">{{ object.partner_id.id if object.partner_id.email and object.partner_id.email == object.email else False }}</field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="description">Sent to all attendees if the schedule change</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="colors" t-value="{'needsAction': '#7b8893', 'accepted': '#00a78f', 'tentative': '#c27c00', 'declined': '#f0487a'}"/>
+    <t t-set="is_online" t-value="'appointment_type_id' in object.event_id and object.event_id.appointment_type_id"/>
+    <t t-set="customer" t-value="object.event_id.find_partner_customer()"/>
+    <t t-set="target_responsible" t-value="object.partner_id == object.event_id.partner_id"/>
+    <t t-set="target_customer" t-value="object.partner_id == customer"/>
+    <t t-set="recurrent" t-value="object.recurrence_id and not ctx.get('calendar_template_ignore_recurrence')"/>
+
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">
+        <t t-if="is_online and (target_responsible or target_customer)">Your appointment has a new date</t>
+        <t t-else="">The meeting has a new date</t>
+    </h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.common_name or ''">Ready Mat</b>,
+        <t t-if="is_online and target_responsible">
+            <t t-if="customer">
+                the date of your appointment with <b style="color:#111c2d;font-weight:600" t-out="customer.name or ''">Jesse Brown</b> has been updated.
+            </t>
+            <t t-else="">
+                your appointment has been updated.
+            </t>
+            The appointment <b style="color:#111c2d;font-weight:600" t-out="object.event_id.appointment_type_id.name or ''">Schedule a Demo</b> is now scheduled for
+            <b style="color:#111c2d;font-weight:600" t-out="object.event_id.get_display_time_tz(tz=object.partner_id.tz) or ''">05/04/2021 at (11:00:00 To 11:30:00) (Europe/Brussels)</b>.
+        </t>
+        <t t-elif="is_online and target_customer">
+            the date of your appointment with <b style="color:#111c2d;font-weight:600" t-out="object.event_id.user_id.partner_id.name or ''">Colleen Diaz</b> has been updated.
+            The appointment <b style="color:#111c2d;font-weight:600" t-out="object.event_id.appointment_type_id.name or ''"></b> is now scheduled for
+            <b style="color:#111c2d;font-weight:600" t-out="object.event_id.get_display_time_tz(tz=object.partner_id.tz) or ''">05/04/2021 at (11:00:00 To 11:30:00) (Europe/Brussels)</b>.
+        </t>
+        <t t-else="">
+            the date of the meeting has been updated.
+            The meeting <b style="color:#111c2d;font-weight:600" t-out="object.event_id.name or ''">Follow-up for Project proposal</b> created by <b style="color:#111c2d;font-weight:600" t-out="object.event_id.user_id.partner_id.name or ''">Colleen Diaz</b> is now scheduled for
+            <b style="color:#111c2d;font-weight:600" t-out="object.event_id.get_display_time_tz(tz=object.partner_id.tz) or ''">05/04/2021 at (11:00:00 To 11:30:00) (Europe/Brussels)</b>.
+        </t>
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-attf-href="/calendar/meeting/view?token={{ object.access_token }}&amp;id={{ object.event_id.id }}" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">View the meeting</a></td></tr></table>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Details</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Date</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out='format_datetime(dt=object.event_id.start, tz=object.mail_tz if not object.event_id.allday else None, dt_format="EEEE", lang_code=object.env.lang) or ""'>Tuesday</t>,
+                <t t-out="format_datetime(dt=object.event_id.start, tz=object.mail_tz if not object.event_id.allday else None, dt_format='d', lang_code=object.env.lang) or ''">4</t>
+                <t t-out='format_datetime(dt=object.event_id.start, tz=object.mail_tz if not object.event_id.allday else None, dt_format="MMMM y", lang_code=object.env.lang) or ""'>May 2021</t>
+            </td>
+        </tr>
+        <tr t-if="not object.event_id.allday">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Time</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out='format_time(time=object.event_id.start, tz=object.mail_tz, time_format="short", lang_code=object.env.lang) or ""'>11:00 AM</t>
+                <t t-if="object.mail_tz">(<t t-out="object.mail_tz or ''">Europe/Brussels</t>)</t>
+            </td>
+        </tr>
+        <tr t-if="recurrent">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Repeats</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.recurrence_id.get_recurrence_name()">Every 1 Weeks, for 3 events</td>
+        </tr>
+        <tr t-if="not object.event_id.allday and object.event_id.duration">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Duration</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="('%dH%02d' % (object.event_id.duration,round(object.event_id.duration*60)%60)) or ''">0H30</td>
+        </tr>
+        <tr t-if="object.event_id.location">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Location</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.event_id.location or ''">Bruxelles</t>
+                <a target="_blank" t-if="not is_online or is_online and object.event_id.location != object.event_id.appointment_type_id.location_id.name" t-attf-href="http://maps.google.com/maps?oi=map&amp;q={{object.event_id.location}}" style="color:#111c2d;text-decoration:underline">(View map)</a>
+            </td>
+        </tr>
+        <tr t-if="object.event_id.videocall_location">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">How to join</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-if="object.get_base_url() in object.event_id.videocall_location">Join the video call:</t>
+                <t t-else="">Join at</t><br/>
+                <a t-att-href="object.event_id.videocall_location" target="_blank" style="color:#111c2d;text-decoration:underline" t-out="object.event_id.videocall_location or ''">www.mycompany.com/calendar/join_videocall/xyz</a>
+            </td>
+        </tr>
+    </table>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Attendees</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr t-foreach="object.event_id.attendee_ids" t-as="attendee">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d;vertical-align:top">
+                <span t-attf-style="color:{{ colors.get(attendee.state) or '#7b8893' }};font-size:14px">&#9679;</span>&#160;
+                <t t-if="attendee.common_name != object.common_name">
+                    <span t-out="attendee.common_name or ''">Mitchell Admin</span>
+                </t>
+                <t t-else="">
+                    <span>You</span>
+                </t>
+            </td>
+        </tr>
+    </table>
+    <t t-if="not is_html_empty(object.event_id.description)">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Description of the event</div>
+        <div style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a" t-out="object.event_id.description">Internal meeting for discussion for new pricing for product and services.</div>
+    </t>
+    <div t-if="object.event_id.user_id.signature" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.event_id.user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+            </field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="calendar_template_meeting_reminder" model="mail.template">
+            <field name="name">Calendar: Reminder</field>
+            <field name="model_id" ref="calendar.model_calendar_attendee"/>
+            <field name="subject">{{ object.event_id.name }} - Reminder</field>
+            <field name="email_from">{{ (object.event_id.user_id.email_formatted or user.email_formatted or '') }}</field>
+            <field name="email_to">{{ ('' if object.partner_id.email and object.partner_id.email == object.email else object.email) }}</field>
+            <field name="partner_to">{{ object.partner_id.id if object.partner_id.email and object.partner_id.email == object.email else False }}</field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="description">Sent to all attendees if a reminder is set</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="colors" t-value="{'needsAction': '#7b8893', 'accepted': '#00a78f', 'tentative': '#c27c00', 'declined': '#f0487a'}"/>
+    <t t-set="is_online" t-value="'appointment_type_id' in object.event_id and object.event_id.appointment_type_id"/>
+    <t t-set="recurrent" t-value="object.recurrence_id and not ctx.get('calendar_template_ignore_recurrence')"/>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Reminder: <t t-out="object.event_id.name or ''">Follow-up for Project proposal</t></h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.common_name or ''">Gemini Furniture</b>, this is a reminder for the event below.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-attf-href="/calendar/meeting/view?token={{ object.access_token }}&amp;id={{ object.event_id.id }}" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">View the meeting</a></td></tr></table>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Details</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Date</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out='format_datetime(dt=object.event_id.start, tz=object.mail_tz if not object.event_id.allday else None, dt_format="EEEE", lang_code=object.env.lang) or ""'>Tuesday</t>,
+                <t t-out="format_datetime(dt=object.event_id.start, tz=object.mail_tz if not object.event_id.allday else None, dt_format='d', lang_code=object.env.lang) or ''">4</t>
+                <t t-out='format_datetime(dt=object.event_id.start, tz=object.mail_tz if not object.event_id.allday else None, dt_format="MMMM y", lang_code=object.env.lang) or ""'>May 2021</t>
+            </td>
+        </tr>
+        <tr t-if="not object.event_id.allday">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Time</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out='format_time(time=object.event_id.start, tz=object.mail_tz, time_format="short", lang_code=object.env.lang) or ""'>11:00 AM</t>
+                <t t-if="object.mail_tz">(<t t-out="object.mail_tz or ''">Europe/Brussels</t>)</t>
+            </td>
+        </tr>
+        <tr t-if="recurrent">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Repeats</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.recurrence_id.get_recurrence_name()">Every 1 Weeks, for 3 events</td>
+        </tr>
+        <tr t-if="not object.event_id.allday and object.event_id.duration">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Duration</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="('%dH%02d' % (object.event_id.duration,round(object.event_id.duration*60)%60)) or ''">0H30</td>
+        </tr>
+        <tr t-if="object.event_id.location">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Location</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.event_id.location or ''">Bruxelles</t>
+                <a target="_blank" t-if="not is_online or is_online and object.event_id.location != object.event_id.appointment_type_id.location_id.name" t-attf-href="http://maps.google.com/maps?oi=map&amp;q={{object.event_id.location}}" style="color:#111c2d;text-decoration:underline">(View map)</a>
+            </td>
+        </tr>
+        <tr t-if="object.event_id.videocall_location">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">How to join</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-if="object.get_base_url() in object.event_id.videocall_location">Join the video call:</t>
+                <t t-else="">Join at</t><br/>
+                <a t-att-href="object.event_id.videocall_location" target="_blank" style="color:#111c2d;text-decoration:underline" t-out="object.event_id.videocall_location or ''">www.mycompany.com/calendar/join_videocall/xyz</a>
+            </td>
+        </tr>
+    </table>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Attendees</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr t-foreach="object.event_id.attendee_ids" t-as="attendee">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d;vertical-align:top">
+                <span t-attf-style="color:{{ colors.get(attendee.state) or '#7b8893' }};font-size:14px">&#9679;</span>&#160;
+                <t t-if="attendee.common_name != object.common_name">
+                    <span t-out="attendee.common_name or ''">Mitchell Admin</span>
+                </t>
+                <t t-else="">
+                    <span>You</span>
+                </t>
+            </td>
+        </tr>
+    </table>
+    <t t-if="not is_html_empty(object.event_id.description)">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Description of the event</div>
+        <div style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a" t-out="object.event_id.description">Internal meeting for discussion for new pricing for product and services.</div>
+    </t>
+    <div t-if="object.event_id.user_id.signature" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.event_id.user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+            </field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="calendar_template_meeting_update" model="mail.template">
+            <field name="name">Calendar: Event Update</field>
+            <field name="model_id" ref="calendar.model_calendar_event"/>
+            <field name="subject">{{object.name}}: Event update</field>
+            <field name="email_from">{{ (object.user_id.email_formatted or user.email_formatted or '') }}</field>
+            <field name="email_to">{{ object._get_attendee_emails() }}</field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="description">Used to manually notifiy attendees</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="is_online" t-value="'appointment_type_id' in object and object.appointment_type_id"/>
+    <t t-set="target_responsible" t-value="object.partner_id == object.partner_id"/>
+    <t t-set="target_customer" t-value="object.partner_id == customer"/>
+    <t t-set="recurrent" t-value="object.recurrence_id and not ctx.get('calendar_template_ignore_recurrence')"/>
+    <t t-set="mail_tz" t-value="object._get_mail_tz() or ctx.get('mail_tz')"/>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Update on <t t-out="object.name or ''">Follow-up for Project proposal</t></h1>
+    <div class="user_input">
+        <p placeholder="Enter your message here" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a"><br/></p>
+    </div>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Details of the event</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Date</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="format_datetime(dt=object.start, tz=mail_tz if not object.allday else None, dt_format='EEEE', lang_code=object.env.lang) ">Tuesday</t>,
+                <t t-out="format_datetime(dt=object.start, tz=mail_tz if not object.allday else None, dt_format='d', lang_code=object.env.lang)">4</t>
+                <t t-out="format_datetime(dt=object.start, tz=mail_tz if not object.allday else None, dt_format='MMMM y', lang_code=object.env.lang)">May 2021</t>
+            </td>
+        </tr>
+        <tr t-if="not object.allday">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Time</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="format_time(time=object.start, tz=mail_tz, time_format='short', lang_code=object.env.lang)">11:00 AM</t>
+                <t t-if="mail_tz">(<t t-out="mail_tz">Europe/Brussels</t>)</t>
+            </td>
+        </tr>
+        <tr t-if="recurrent">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Repeats</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.recurrence_id.get_recurrence_name()">Every 1 Weeks, for 3 events</td>
+        </tr>
+        <tr t-if="not object.allday and object.duration">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Duration</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="('%dH%02d' % (object.duration,round(object.duration*60)%60))">0H30</td>
+        </tr>
+        <tr t-if="object.location">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Location</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.location or ''">Bruxelles</t>
+                <a target="_blank"
+                    t-if="not is_online or is_online and object.location != object.appointment_type_id.location_id.name"
+                    t-attf-href="http://maps.google.com/maps?oi=map&amp;q={{object.location}}" style="color:#111c2d;text-decoration:underline">(View map)</a>
+            </td>
+        </tr>
+        <tr t-if="object.videocall_location">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">How to join</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-if="object.get_base_url() in object.videocall_location">Join the video call:</t>
+                <t t-else="">Join at</t><br/>
+                <a t-att-href="object.videocall_location" target="_blank" style="color:#111c2d;text-decoration:underline" t-out="object.videocall_location or ''">www.mycompany.com/calendar/join_videocall/xyz</a>
+            </td>
+        </tr>
+    </table>
+    <t t-if="not is_html_empty(object.description)">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Description</div>
+        <div style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a" t-out="object.description">Internal meeting for discussion for new pricing for product and services.</div>
+    </t>
+    <div t-if="object.user_id.signature" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+            </field>
+        </record>
+    </data>
+</odoo>

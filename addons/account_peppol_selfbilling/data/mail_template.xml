@@ -1,0 +1,114 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+
+        <!-- Self billing invoice template -->
+        <record id="email_template_edi_self_billing_invoice" model="mail.template">
+            <field name="name">Self-billing invoice: Sending</field>
+            <field name="model_id" ref="account.model_account_move"/>
+            <field name="email_from">{{ (object.invoice_user_id.email_formatted or object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="partner_to" eval="False"/>
+            <field name="use_default_to" eval="True"/>
+            <field name="subject">{{ object.company_id.name }} Self-billing invoice (Ref {{ object.name or 'n/a' }})</field>
+            <field name="description">Sent to customers with their self-billing invoices in attachment</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="is_paid" t-value="object.payment_state in ('paid', 'in_payment')"/>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px"><tr>
+        <td valign="top">
+            <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your self-billing invoice from <t t-out="object.company_id.name or ''">YourCompany</t></h1>
+            <div t-if="object.name" style="font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.4;color:#111c2d" t-out="object.name or ''">INV/2021/05/0005</div>
+        </td>
+        <td align="right" valign="top">
+            <t t-if="is_paid"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#d2f9f4;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;font-weight:600;color:#111c2d;white-space:nowrap"><span style="color:#00a78f;font-size:14px">&#9679;</span>&#160;Paid</span></t>
+        </td>
+    </tr></table>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello
+        <t t-if="object.partner_id.parent_id">
+            <t t-if="object.partner_id.name"><b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name">Brandon Freeman</b> (<t t-out="object.partner_id.parent_id.name or ''">Azure Interior</t>),</t>
+            <t t-else=""><b style="color:#111c2d;font-weight:600" t-out="object.partner_id.parent_id.name or ''">Azure Interior</b>,</t>
+        </t>
+        <t t-else=""><b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or ''">Brandon Freeman</b>,</t>
+        here is your
+        <t t-if="object.name">self-billing invoice <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">INV/2021/05/0005</b></t>
+        <t t-else="">self-billing invoice</t>
+        <t t-if="object.invoice_origin">(with reference: <t t-out="object.invoice_origin or ''">SUB003</t>)</t>
+        for <b style="color:#111c2d;font-weight:600" t-out="format_amount(object.amount_total, object.currency_id) or ''">$ 143,750.00</b>
+        from <t t-out="object.company_id.name or ''">YourCompany</t>.
+        <t t-if="is_paid">This self-billing invoice has already been paid.</t>
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+        <tr><td style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Item</td><td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Qty</td><td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Amount</td></tr>
+        <tr t-foreach="object.invoice_line_ids.filtered(lambda l: l.display_type == 'product')" t-as="line">
+            <t t-set="label_lines" t-value="(line.name or line.product_id.display_name or '').splitlines() or ['']"/>
+            <td style="padding:12px 8px 12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d"><b style="font-weight:600" t-out="label_lines[0]">[FURN_8999] Three-Seat Sofa</b><t t-if="len(label_lines) &gt; 1"><br/><span style="font-size:13px;color:#526b7a" t-out="label_lines[1]">Three Seater Sofa with Lounger in Steel Grey Colour</span></t></td>
+            <td align="right" style="padding:12px 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;vertical-align:top"><t t-out="'%g' % line.quantity">1</t></td>
+            <td align="right" style="padding:12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;vertical-align:top;white-space:nowrap"><t t-out="format_amount(line.price_subtotal, object.currency_id) or ''">$ 1,500.00</t></td>
+        </tr>
+        <tr><td colspan="2" align="right" style="padding:8px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#526b7a">Subtotal</td><td align="right" style="padding:8px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;white-space:nowrap"><t t-out="format_amount(object.amount_untaxed, object.currency_id) or ''">$ 1,500.00</t></td></tr>
+        <t t-foreach="(object.tax_totals or {}).get('subtotals', [])" t-as="tax_subtotal">
+            <tr t-foreach="tax_subtotal.get('tax_groups', [])" t-as="tax_group"><td colspan="2" align="right" style="padding:8px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#526b7a"><t t-out="tax_group['group_name']">CGST 9%</t></td><td align="right" style="padding:8px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;white-space:nowrap"><t t-out="format_amount(tax_group['tax_amount_currency'], object.currency_id) or ''">$ 135.00</t></td></tr>
+        </t>
+        <tr><td colspan="2" align="right" style="padding:12px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;color:#111c2d">Total</td><td align="right" style="padding:12px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:600;color:#111c2d;white-space:nowrap"><t t-out="format_amount(object.amount_total, object.currency_id) or ''">$ 143,750.00</t></td></tr>
+    </table>
+    <p t-if="hasattr(object, 'timesheet_count') and object.timesheet_count" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        You can review your timesheets <a t-att-href="'/my/timesheets?search_in=invoice&amp;search=%s' % object.name" style="color:#111c2d;text-decoration:underline">from the portal</a>.
+    </p>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">The self-billing invoice PDF is attached. Questions? Reply to this email and we will get back to you.</p>
+    <div t-if="not is_html_empty(object.invoice_user_id.signature)" style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.invoice_user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+            </field>
+            <field name="report_template_ids" eval="[]"/>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <!-- Self billing credit note template -->
+        <record id="email_template_edi_self_billing_credit_note" model="mail.template">
+            <field name="name">Self-billing credit note: Sending</field>
+            <field name="model_id" ref="account.model_account_move"/>
+            <field name="email_from">{{ (object.invoice_user_id.email_formatted or object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="partner_to" eval="False"/>
+            <field name="use_default_to" eval="True"/>
+            <field name="subject">{{ object.company_id.name }} Self-billing credit note (Ref {{ object.name or 'n/a' }})</field>
+            <field name="description">Sent to customers with the self-billing credit note in attachment</field>
+            <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your self-billing credit note from <t t-out="object.company_id.name or ''">YourCompany</t></h1>
+    <div t-if="object.name" style="margin:0 0 20px;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.4;color:#111c2d" t-out="object.name or ''">RINV/2021/05/0001</div>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or ''">Brandon Freeman</b><t t-if="object.partner_id.parent_id"> (<t t-out="object.partner_id.parent_id.name or ''">Azure Interior</t>)</t>,
+        here is your
+        <t t-if="object.name">self-billing credit note <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">RINV/2021/05/0001</b></t>
+        <t t-else="">self-billing credit note</t>
+        <t t-if="object.invoice_origin">(with reference: <t t-out="object.invoice_origin or ''">SUB003</t>)</t>
+        for <b style="color:#111c2d;font-weight:600" t-out="format_amount(object.amount_total, object.currency_id) or ''">$ 143,750.00</b>
+        from <t t-out="object.company_id.name or ''">YourCompany</t>.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+        <tr><td style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Item</td><td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Qty</td><td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Amount</td></tr>
+        <tr t-foreach="object.invoice_line_ids.filtered(lambda l: l.display_type == 'product')" t-as="line">
+            <t t-set="label_lines" t-value="(line.name or line.product_id.display_name or '').splitlines() or ['']"/>
+            <td style="padding:12px 8px 12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d"><b style="font-weight:600" t-out="label_lines[0]">[FURN_8999] Three-Seat Sofa</b><t t-if="len(label_lines) &gt; 1"><br/><span style="font-size:13px;color:#526b7a" t-out="label_lines[1]">Three Seater Sofa with Lounger in Steel Grey Colour</span></t></td>
+            <td align="right" style="padding:12px 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;vertical-align:top"><t t-out="'%g' % line.quantity">1</t></td>
+            <td align="right" style="padding:12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;vertical-align:top;white-space:nowrap"><t t-out="format_amount(line.price_subtotal, object.currency_id) or ''">$ 1,500.00</t></td>
+        </tr>
+        <tr><td colspan="2" align="right" style="padding:8px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#526b7a">Subtotal</td><td align="right" style="padding:8px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;white-space:nowrap"><t t-out="format_amount(object.amount_untaxed, object.currency_id) or ''">$ 1,500.00</t></td></tr>
+        <t t-foreach="(object.tax_totals or {}).get('subtotals', [])" t-as="tax_subtotal">
+            <tr t-foreach="tax_subtotal.get('tax_groups', [])" t-as="tax_group"><td colspan="2" align="right" style="padding:8px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#526b7a"><t t-out="tax_group['group_name']">CGST 9%</t></td><td align="right" style="padding:8px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;white-space:nowrap"><t t-out="format_amount(tax_group['tax_amount_currency'], object.currency_id) or ''">$ 135.00</t></td></tr>
+        </t>
+        <tr><td colspan="2" align="right" style="padding:12px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;color:#111c2d">Total</td><td align="right" style="padding:12px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:600;color:#111c2d;white-space:nowrap"><t t-out="format_amount(object.amount_total, object.currency_id) or ''">$ 143,750.00</t></td></tr>
+    </table>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">The self-billing credit note PDF is attached. Questions? Reply to this email and we will get back to you.</p>
+    <div t-if="not is_html_empty(object.invoice_user_id.signature)" style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.invoice_user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+            </field>
+            <field name="report_template_ids" eval="[]"/>
+            <field name="auto_delete" eval="True"/>
+        </record>
+    </data>
+</odoo>

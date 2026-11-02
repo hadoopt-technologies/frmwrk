@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+<data noupdate="0">
+    <!-- Sent with send_mail and no layout, so the body carries the shell itself -->
+    <record id="lunch_order_mail_supplier" model="mail.template">
+        <field name="name">Lunch: Supplier Order</field>
+        <field name="model_id" ref="lunch.model_lunch_supplier"/>
+        <field name="email_from">{{ ctx['order']['email_from'] }}</field>
+        <field name="partner_to">{{ ctx['order']['supplier_id'] }}</field>
+        <field name="subject">Orders for {{ ctx['order']['company_name'] }}</field>
+        <field name="lang">{{ ctx.get('default_lang') }}</field>
+        <field name="description">Sent to vendor with the order of the day</field>
+        <field name="body_html" type="html">
+<div style="margin:0;padding:0;background-color:#f8fafd">
+<t t-set="company" t-value="user.company_id"/>
+<t t-set="lines" t-value="ctx.get('lines', [])"/>
+<t t-set="order" t-value="ctx.get('order') or {}"/>
+<t t-set="sites" t-value="ctx.get('sites', [])"/>
+<t t-set="currency" t-value="user.env['res.currency'].browse(order.get('currency_id')) or company.currency_id"/>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
+  <tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td class="o_email_logo">
+      <img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (company.get_base_url(), company.id)"
+           height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/>
+      <span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="company.env['ir.http'].sudo()._get_erp_name()">CoreERP</span>
+    </td>
+    <td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name">YourCompany</td>
+  </tr></table></td></tr>
+  <tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Today's lunch orders for <t t-out="order.get('company_name', '')">LunchCompany</t></h1>
+    <p style="margin:0 0 20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="order.get('supplier_name', '')">Laurie Poiret</b>, here are today's orders for <b style="color:#111c2d;font-weight:600" t-out="order.get('company_name', '')">LunchCompany</b>.
+    </p>
+    <t t-if="sites">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+            <tr t-foreach="sites" t-as="site"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top"><t t-out="site['name'] or ''">Office 1</t></td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="site['address'] or ''">1 Main Street</t></td></tr>
+        </table>
+    </t>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+        <tr><td style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Product</td><td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Qty</td><td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Price</td></tr>
+        <tr t-foreach="lines" t-as="line">
+            <td style="padding:12px 8px 12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d">
+                <b style="font-weight:600" t-out="line['product'] or ''">Sushi salmon</b>
+                <t t-if="line['toppings']"><br/><span style="font-size:13px;color:#526b7a" t-out="line['toppings'] or ''">Soy sauce</span></t>
+                <t t-if="line['note']"><br/><span style="font-size:13px;color:#526b7a" t-out="line['note'] or ''">With wasabi.</span></t>
+                <br/><span style="font-size:13px;color:#526b7a"><t t-out="line['username'] or ''">lap</t><t t-if="line['site']"> · <t t-out="line['site'] or ''">Office 1</t></t></span>
+            </td>
+            <td align="right" style="padding:12px 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;vertical-align:top"><t t-out="line['quantity'] or ''">10</t></td>
+            <td align="right" style="padding:12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;vertical-align:top;white-space:nowrap"><t t-out="format_amount(line['price'], currency) or ''">$ 1.00</t></td>
+        </tr>
+        <tr><td colspan="2" align="right" style="padding:12px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;color:#111c2d">Total</td><td align="right" style="padding:12px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:600;color:#111c2d;white-space:nowrap"><t t-out="format_amount(order.get('amount_total', 0), currency) or ''">$ 10.00</t></td></tr>
+    </table>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Questions? Reply to this email and we will get back to you.</p>
+  </td></tr>
+  <tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a">
+    <p style="margin:0 0 8px">You got this because you supply lunch orders to <t t-out="company.name or ''">YourCompany</t>.</p>
+    <p style="margin:0 0 8px">
+        <t t-out="company.name or ''">YourCompany</t><t t-if="company.phone"> · <t t-out="company.phone or ''">+1 650-123-4567</t></t><t t-if="company.email"> · <a t-att-href="'mailto:%s' % company.email" style="color:#526b7a;text-decoration:underline" t-out="company.email or ''">info@yourcompany.com</a></t><t t-if="company.website"> · <a t-att-href="company.website" style="color:#526b7a;text-decoration:underline" t-out="company.website or ''">http://www.example.com</a></t>
+    </p>
+    <p style="margin:0">Sent by <t t-out="company.env['ir.http'].sudo()._get_erp_name()">CoreERP</t></p>
+  </td></tr>
+</table></td></tr></table></div>
+        </field>
+    </record>
+
+</data></odoo>

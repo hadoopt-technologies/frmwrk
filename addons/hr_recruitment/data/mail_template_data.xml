@@ -1,0 +1,217 @@
+<?xml version="1.0"?>
+<odoo><data noupdate="1">
+
+    <!-- Templates for interest / refusing applicants -->
+    <record id="email_template_data_applicant_refuse" model="mail.template">
+        <field name="name">Recruitment: Refuse</field>
+        <field name="model_id" ref="hr_recruitment.model_hr_applicant"/>
+        <field name="subject">Your Job Application: {{ object.job_id.name }}</field>
+        <field name="email_to">{{ (not object.partner_id and object.email_from or '') }}</field>
+        <field name="partner_to">{{ object.partner_id.id or '' }}</field>
+        <field name="description">When you refuse an application, you can choose this template</field>
+        <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">An update on your application</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello, thank you for your interest in joining the <b style="color:#111c2d;font-weight:600" t-out="object.company_id.name or ''">YourCompany</b> team.
+        Although your resume is competitive, our hiring team reviewed your application and
+        <b style="color:#111c2d;font-weight:600">did not select it for further consideration</b>.
+    </p>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Recruiting is hard, and we can make mistakes. Reply to this email if you think we made a mistake,
+        or if you want more information about our decision.
+    </p>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        We will keep your resume on record and get in touch with you about future opportunities that may be a
+        better fit for your skills and experience. We wish you all the best in your job search and hope we will
+        have the chance to consider you for another role in the future.
+    </p>
+    <div style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-if="object.user_id">
+            <b style="color:#111c2d;font-weight:600" t-out="object.user_id.name or ''">Mitchell Admin</b><br/>
+            Email: <t t-out="object.user_id.email or ''">admin@yourcompany.example.com</t><br/>
+            Phone: <t t-out="object.user_id.phone or ''">+1 650-123-4567</t>
+        </t>
+        <t t-else="">
+            <t t-out="object.company_id.name or ''">YourCompany</t><br/>
+            The HR Team
+        </t>
+    </div>
+</div>
+        </field>
+        <field name="auto_delete" eval="True"/>
+        <field name="lang">{{ object.partner_id.lang or '' }}</field>
+    </record>
+
+    <record id="email_template_data_applicant_interest" model="mail.template">
+        <field name="name">Recruitment: Interest</field>
+        <field name="model_id" ref="hr_recruitment.model_hr_applicant"/>
+        <field name="subject">Your Job Application: {{ object.job_id.name }}</field>
+        <field name="email_to">{{ (not object.partner_id and object.email_from or '') }}</field>
+        <field name="partner_to">{{ object.partner_id.id or '' }}</field>
+        <field name="description">Set this template to a recruitment stage to send it when applications reach that stage</field>
+        <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Congratulations! Your resume has been positively reviewed</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        We just reviewed your resume, and it caught our attention. As we think you might be great for the position,
+        your application has been short listed for a call or an interview.
+    </p>
+    <t t-if="'website_url' in object.job_id and object.job_id.website_url">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-att-href="object.job_id.website_url" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">View the job description</a></td></tr></table>
+    </t>
+    <t t-if="object.user_id">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">You will soon be contacted by</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+            <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Name</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.user_id.name or ''">Mitchell Admin</td></tr>
+            <tr t-if="object.user_id.email"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Email</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.user_id.email or ''">admin@yourcompany.example.com</td></tr>
+            <tr t-if="object.user_id.phone"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Phone</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.user_id.phone or ''">+1 650-123-4567</td></tr>
+        </table>
+    </t>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">What is the next step?</div>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        We usually <b style="color:#111c2d;font-weight:600">answer applications within a few days</b>. The next step is either a call or a meeting in our offices.
+        Feel free to <b style="color:#111c2d;font-weight:600">contact us if you want a faster feedback</b> or if you don't get news from us quickly enough: just reply to this email.
+    </p>
+    <t t-set="location" t-value="''"/>
+    <div t-if="object.job_id.address_id" style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Where to find us</div>
+    <p t-if="object.job_id.address_id" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-if="object.job_id.address_id.name">
+            <b style="color:#111c2d;font-weight:600" t-out="object.job_id.address_id.name or ''">Teksa SpA</b><br/>
+        </t>
+        <t t-if="object.job_id.address_id.street">
+            <t t-out="object.job_id.address_id.street or ''">Puerto Madero 9710</t><br/>
+            <t t-set="location" t-value="object.job_id.address_id.street"/>
+        </t>
+        <t t-if="object.job_id.address_id.street2">
+            <t t-out="object.job_id.address_id.street2 or ''">Of A15, Santiago (RM)</t><br/>
+            <t t-set="location" t-value="'%s, %s' % (location, object.job_id.address_id.street2)"/>
+        </t>
+        <t t-if="object.job_id.address_id.city">
+            <t t-out="object.job_id.address_id.city or ''">Pudahuel</t>,
+            <t t-set="location" t-value="'%s, %s' % (location, object.job_id.address_id.city)"/>
+        </t>
+        <t t-if="object.job_id.address_id.state_id.name">
+            <t t-out="object.job_id.address_id.state_id.name or ''">C1</t>,
+            <t t-set="location" t-value="'%s, %s' % (location, object.job_id.address_id.state_id.name)"/>
+        </t>
+        <t t-if="object.job_id.address_id.zip">
+            <t t-out="object.job_id.address_id.zip or ''">98450</t>
+            <t t-set="location" t-value="'%s, %s' % (location, object.job_id.address_id.zip)"/>
+        </t>
+        <t t-if="object.job_id.address_id.country_id.name">
+            <br/><t t-out="object.job_id.address_id.country_id.name or ''">Argentina</t>
+            <t t-set="location" t-value="'%s, %s' % (location, object.job_id.address_id.country_id.name)"/>
+        </t>
+    </p>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        See you soon,<br/>
+        The HR Team
+        <t t-if="'website_url' in object.job_id and hasattr(object.job_id, 'website_url') and object.job_id.website_url">
+            <br/>Discover <a href="/jobs" style="color:#111c2d;text-decoration:underline">all our jobs</a>.
+        </t>
+    </p>
+</div></field>
+        <field name="auto_delete" eval="True"/>
+        <field name="lang">{{ object.partner_id.lang or '' }}</field>
+    </record>
+
+    <record id="email_template_data_applicant_congratulations" model="mail.template">
+        <field name="name">Recruitment: Application Acknowledgement</field>
+        <field name="model_id" ref="hr_recruitment.model_hr_applicant"/>
+        <field name="subject">Your Job Application: {{ object.job_id.name }}</field>
+        <field name="email_to">{{ (not object.partner_id and object.email_from or '') }}</field>
+        <field name="partner_to">{{ object.partner_id.id or '' }}</field>
+        <field name="description">Confirmation email sent to all new job applications</field>
+        <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">We received your application</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello, we confirm we successfully received your application for the job
+        <a t-att-href="hasattr(object.job_id, 'website_url') and object.job_id.website_url or ''" style="color:#111c2d;text-decoration:underline"><b style="color:#111c2d;font-weight:600" t-out="object.job_id.name or ''">Experienced Developer</b></a>
+        at <b style="color:#111c2d;font-weight:600" t-out="object.company_id.name or ''">YourCompany</b>. We will come back to you shortly.
+    </p>
+    <t t-if="'website_url' in object.job_id and object.job_id.website_url">
+        <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-att-href="object.job_id.website_url" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">View the job description</a></td></tr></table>
+    </t>
+    <t t-if="object.user_id">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Your contact</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+            <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Name</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.user_id.name or ''">Mitchell Admin</td></tr>
+            <tr t-if="object.user_id.email"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Email</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.user_id.email or ''">admin@yourcompany.example.com</td></tr>
+            <tr t-if="object.user_id.phone"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Phone</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.user_id.phone or ''">+1 650-123-4567</td></tr>
+        </table>
+    </t>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">What is the next step?</div>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        We usually <b style="color:#111c2d;font-weight:600">answer applications within a few days.</b>
+        Feel free to <b style="color:#111c2d;font-weight:600">contact us if you want a faster feedback</b> or if you don't get news from us quickly enough: just reply to this email.
+    </p>
+    <t t-set="location" t-value="''"/>
+    <div t-if="object.job_id.address_id" style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Where to find us</div>
+    <p t-if="object.job_id.address_id" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-if="object.job_id.address_id.name">
+            <b style="color:#111c2d;font-weight:600" t-out="object.job_id.address_id.name or ''">Teksa SpA</b><br/>
+        </t>
+        <t t-if="object.job_id.address_id.street">
+            <t t-out="object.job_id.address_id.street or ''">Puerto Madero 9710</t><br/>
+            <t t-set="location" t-value="object.job_id.address_id.street"/>
+        </t>
+        <t t-if="object.job_id.address_id.street2">
+            <t t-out="object.job_id.address_id.street2 or ''">Of A15, Santiago (RM)</t><br/>
+            <t t-set="location" t-value="'%s, %s' % (location, object.job_id.address_id.street2)"/>
+        </t>
+        <t t-if="object.job_id.address_id.city">
+            <t t-out="object.job_id.address_id.city or ''">Pudahuel</t>,
+            <t t-set="location" t-value="'%s, %s' % (location, object.job_id.address_id.city)"/>
+        </t>
+        <t t-if="object.job_id.address_id.state_id.name">
+            <t t-out="object.job_id.address_id.state_id.name or ''">C1</t>,
+            <t t-set="location" t-value="'%s, %s' % (location, object.job_id.address_id.state_id.name)"/>
+        </t>
+        <t t-if="object.job_id.address_id.zip">
+            <t t-out="object.job_id.address_id.zip or ''">98450</t>
+            <t t-set="location" t-value="'%s, %s' % (location, object.job_id.address_id.zip)"/>
+        </t>
+        <t t-if="object.job_id.address_id.country_id.name">
+            <br/><t t-out="object.job_id.address_id.country_id.name or ''">Argentina</t>
+            <t t-set="location" t-value="'%s, %s' % (location, object.job_id.address_id.country_id.name)"/>
+        </t>
+    </p>
+</div></field>
+        <field name="auto_delete" eval="True"/>
+        <field name="lang">{{ object.partner_id.lang or '' }}</field>
+    </record>
+
+    <record id="email_template_data_applicant_not_interested" model="mail.template">
+        <field name="name">Recruitment: Not interested anymore</field>
+        <field name="model_id" ref="hr_recruitment.model_hr_applicant"/>
+        <field name="subject">Your Job Application: {{ object.job_id.name }}</field>
+        <field name="email_to">{{ (not object.partner_id and object.email_from or '') }}</field>
+        <field name="partner_to">{{ object.partner_id.id or '' }}</field>
+        <field name="description">When you refuse an application, you can choose this template</field>
+        <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Thank you for your time</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello, we would like to thank you for your interest and your time.
+        We wish you all the best in your future endeavors.
+    </p>
+    <div style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-if="object.user_id">
+            <b style="color:#111c2d;font-weight:600" t-out="object.user_id.name or ''">Marc Demo</b><br/>
+            Email: <t t-out="object.user_id.email or ''">mark.brown23@example.com</t><br/>
+            Phone: <t t-out="object.user_id.phone or ''">+1 650-123-4567</t>
+        </t>
+        <t t-else="">
+            <t t-out="object.company_id.name or ''">YourCompany</t><br/>
+            The HR Team
+        </t>
+    </div>
+</div>
+        </field>
+        <field name="auto_delete" eval="True"/>
+        <field name="lang">{{ object.partner_id.lang or '' }}</field>
+    </record>
+
+</data></odoo>

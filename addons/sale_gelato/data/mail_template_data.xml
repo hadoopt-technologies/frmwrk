@@ -1,0 +1,52 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo noupdate="1">
+
+    <record id="order_status_update" model="mail.template">
+        <field name="name">Gelato: Order status update</field>
+        <field name="model_id" ref="model_sale_order"/>
+        <field name="subject">{{ object.reference }}</field>
+        <field name="partner_to">{{ object.partner_id.email and object.partner_id.id or object.partner_id.parent_id.id }}</field>
+        <field name="description">Sent to the customer when Gelato updates the status of an order</field>
+        <field name="body_html" type="html">
+<div>
+    <!-- Order in transit body -->
+    <t t-if="ctx.get('tracking_data')">
+        <div style="margin:0 0 12px"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#fff1cc;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;font-weight:600;color:#111c2d;white-space:nowrap"><span style="color:#c27c00;font-size:14px">&#9679;</span>&#160;In transit</span></div>
+        <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your order is on its way</h1>
+        <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+            Hello <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or ''">Brandon Freeman</b>, we are glad to let you know that your order is in transit.
+        </p>
+        <t t-if="len(ctx['tracking_data']) == 1">
+            <t t-set="tracking_url" t-value="list(ctx['tracking_data'].keys())[0]"/>
+            <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+                Your tracking number is <a t-att-href="tracking_url" style="color:#111c2d;text-decoration:underline" t-out="ctx['tracking_data'][tracking_url]"/>.
+            </p>
+        </t>
+        <t t-else="">
+            <p style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">Your tracking numbers are:</p>
+            <ul style="margin:0 0 16px;padding-left:20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+                <li t-foreach="ctx['tracking_data']" t-as="tracking_url">
+                    <a t-att-href="tracking_url" style="color:#111c2d;text-decoration:underline" t-out="ctx['tracking_data'][tracking_url]"/>
+                </li>
+            </ul>
+        </t>
+    </t>
+    <!-- Order delivered body -->
+    <t t-if="ctx.get('order_delivered')">
+        <div style="margin:0 0 12px"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#d2f9f4;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;font-weight:600;color:#111c2d;white-space:nowrap"><span style="color:#00a78f;font-size:14px">&#9679;</span>&#160;Delivered</span></div>
+        <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your order has been delivered</h1>
+        <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+            Hello <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or ''">Brandon Freeman</b>, we are glad to let you know that your order has been delivered.
+        </p>
+    </t>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Thank you.</p>
+    <div t-if="object.user_id.name" style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.user_id.name or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+        </field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="auto_delete" eval="True"/>
+    </record>
+
+</odoo>

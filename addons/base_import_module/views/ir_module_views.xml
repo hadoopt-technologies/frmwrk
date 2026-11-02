@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- the remote "Industries" store is gone: its install buttons and list behaviour go too (before other modules check these views) -->
+        <delete model="ir.ui.view" search="[('model', '=', 'ir.module.module'), ('name', 'in', ['Apps Kanban Data Modules', 'Apps List Data Modules', 'Apps']), ('inherit_id', '!=', False)]"/>
+        <!-- Apps: Official Apps / Industries (a module is an industry solution when its manifest says 'industry': True) -->
+        <record model="ir.ui.view" id="view_module_filter_apps_inherit">
+            <field name="name">Search Data Modules</field>
+            <field name="model">ir.module.module</field>
+            <field name="inherit_id" ref="base.view_module_filter"/>
+            <field name="arch" type="xml">
+                <xpath expr="//searchpanel/field[@name='category_id']" position="before">
+                    <field name="module_type" string="Apps" expand="1"/>
+                </xpath>
+            </field>
+        </record>
+    </data>
+</odoo>

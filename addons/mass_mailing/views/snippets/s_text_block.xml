@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <template id="s_text_block" name="Text">
+        <div class="s_text_block o_mail_snippet_general pt24 pb24" style="padding-left: 15px; padding-right: 15px;">
+            <div class="container s_allow_columns">
+                <p> Write one or two paragraphs describing your product, services or a specific feature.
+                    To be successful your content needs to be useful to your readers.</p>
+                <p> Start with the customer: find out what they want and give it to them.</p>
+            </div>
+        </div>
+    </template>
+</odoo>

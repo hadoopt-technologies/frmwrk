@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Appended to each message sent to the members (blocks only) -->
+        <template id="mail_group_footer" name="Mail Group: Footer">
+            <div id="o_mg_message_footer" style="margin:24px 0 0;padding:12px 0 0;border-top:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#526b7a">
+                <p style="margin:0 0 4px">Mailing list: <t t-esc="group_url"/></p>
+                <p style="margin:0 0 4px">Post to: <t t-esc="mailto"/></p>
+                <p style="margin:0">Unsubscribe: <a t-att-href="unsub_url" t-esc="unsub_label" style="color:#111c2d;text-decoration:underline"/></p>
+            </div>
+        </template>
+
+        <!-- Posted with message_notify, inside the notification layout: blocks only -->
+        <template id="mail_group_notify_moderation">
+            <div>
+                <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Messages to moderate</h1>
+                <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+                    Hello <b style="color:#111c2d;font-weight:600" t-esc="moderator.partner_id.name"/>, you have messages to moderate in
+                    <b style="color:#111c2d;font-weight:600" t-esc="group.name"/>. Until you review them, they are not sent to the members.
+                </p>
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 0"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff">
+                    <a t-attf-href="/app/action-mail_group.mail_group_action/{{group.id}}" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">Moderate messages</a>
+                </td></tr></table>
+            </div>
+        </template>
+    </data>
+</odoo>

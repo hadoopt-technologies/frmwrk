@@ -1,0 +1,337 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="email_template_edi_sale" model="mail.template">
+            <field name="name">Sales: Send Quotation</field>
+            <field name="model_id" ref="sale.model_sale_order"/>
+            <field name="subject">{{ object.company_id.name }} {{ object.state in ('draft', 'sent') and (ctx.get('proforma') and 'Proforma' or 'Quotation') or 'Order' }} (Ref {{ object.name or 'n/a' }})</field>
+            <field name="email_from">{{ (object.user_id.email_formatted or object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">Used by salespeople when they send quotations or proforma to prospects</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="doc_name" t-value="'quotation' if object.state in ('draft', 'sent') else 'order'"/>
+    <t t-if="ctx.get('proforma')">
+        <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your pro forma invoice is available</h1>
+        <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+            The pro forma invoice for <t t-out="doc_name or ''">quotation</t> <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">S00052</b>
+            <t t-if="object.origin">(with reference: <t t-out="object.origin or ''"></t>)</t>
+            for <b style="color:#111c2d;font-weight:600" t-out="format_amount(object.amount_total, object.currency_id) or ''">$ 10.00</b> is available.
+        </p>
+    </t>
+    <t t-else="">
+        <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your <t t-out="doc_name or ''">quotation</t> is ready for review</h1>
+        <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+            Your <t t-out="doc_name or ''">quotation</t> <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">S00052</b>
+            <t t-if="object.origin">(with reference: <t t-out="object.origin or ''">S00052</t>)</t>
+            for <b style="color:#111c2d;font-weight:600" t-out="format_amount(object.amount_total, object.currency_id) or ''">$ 10.00</b> is ready for review.
+        </p>
+    </t>
+    <t t-set="documents" t-value="object._get_product_documents()"/>
+    <t t-if="documents">
+        <p style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+            <t t-if="len(documents)>1">Here are some additional documents that may interest you:</t>
+            <t t-else="">Here is an additional document that may interest you:</t>
+        </p>
+        <ul style="margin:0 0 16px;padding-left:20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+            <t t-foreach="documents" t-as="document">
+                <li>
+                    <a t-out="document.ir_attachment_id.name"
+                        t-att-href="object.get_portal_url('/document/' + str(document.id))"
+                        t-att-target="target" style="color:#111c2d;text-decoration:underline"/>
+                </li>
+            </t>
+        </ul>
+    </t>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Questions? Reply to this email and we will get back to you.</p>
+    <div t-if="not is_html_empty(object.user_id.signature)" style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+            </field>
+            <field name="report_template_ids" eval="[(4, ref('sale.action_report_saleorder'))]"/>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="mail_template_sale_confirmation" model="mail.template">
+            <field name="name">Sales: Order Confirmation</field>
+            <field name="model_id" ref="sale.model_sale_order"/>
+            <field name="subject">{{ object.company_id.name }} {{ (object.get_portal_last_transaction().state == 'pending') and 'Pending Order' or 'Order' }} (Ref {{ object.name or 'n/a' }})</field>
+            <field name="email_from">{{ (object.user_id.email_formatted or object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">Sent to customers on order confirmation</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="tx_sudo" t-value="object.get_portal_last_transaction()"/>
+    <t t-set="is_confirmed" t-value="object.state == 'sale' or (tx_sudo and tx_sudo.state in ('done', 'authorized'))"/>
+    <t t-set="is_pending" t-value="not is_confirmed and tx_sudo and tx_sudo.state == 'pending'"/>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px"><tr>
+        <td valign="top">
+            <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">
+                <t t-if="is_confirmed">Your order is confirmed</t>
+                <t t-elif="is_pending">Your order is pending</t>
+                <t t-else="">Your order</t>
+            </h1>
+            <div style="font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.4;color:#111c2d" t-out="object.name or ''">S00049</div>
+        </td>
+        <td align="right" valign="top">
+            <t t-if="is_confirmed"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#d2f9f4;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;font-weight:600;color:#111c2d;white-space:nowrap"><span style="color:#00a78f;font-size:14px">&#9679;</span>&#160;Confirmed</span></t>
+            <t t-elif="is_pending"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#fff1cc;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;font-weight:600;color:#111c2d;white-space:nowrap"><span style="color:#c27c00;font-size:14px">&#9679;</span>&#160;Pending payment</span></t>
+        </td>
+    </tr></table>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Your order <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">S00049</b> for <b style="color:#111c2d;font-weight:600" t-out="format_amount(object.amount_total, object.currency_id) or ''">$ 10.00</b>
+        <t t-if="is_confirmed">
+            has been confirmed. Thank you for your trust.
+        </t>
+        <t t-elif="is_pending">
+            is pending. It will be confirmed when the payment is received.
+            <t t-if="object.reference">
+                Your payment reference is <b style="color:#111c2d;font-weight:600" t-out="object.reference or ''"></b>.
+            </t>
+        </t>
+    </p>
+    <t t-set="documents" t-value="object._get_product_documents()"/>
+    <t t-if="documents">
+        <p style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+            <t t-if="len(documents)>1">Here are some additional documents that may interest you:</t>
+            <t t-else="">Here is an additional document that may interest you:</t>
+        </p>
+        <ul style="margin:0 0 16px;padding-left:20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+            <t t-foreach="documents" t-as="document">
+                <li>
+                    <a t-out="document.ir_attachment_id.name"
+                        t-att-href="object.get_portal_url('/document/' + str(document.id))"
+                        t-att-target="target" style="color:#111c2d;text-decoration:underline"/>
+                </li>
+            </t>
+        </ul>
+    </t>
+<t t-if="hasattr(object, 'website_id') and object.website_id">
+    <t t-set="tax_excluded" t-value="object.website_id.show_line_subtotals_tax_selection == 'tax_excluded'"/>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+        <tr>
+            <td style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Products</td>
+            <td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Qty</td>
+            <td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a"><t t-if="tax_excluded">Tax excl.</t><t t-else="">Tax incl.</t></td>
+        </tr>
+        <t t-set="current_subtotal" t-value="0"/>
+        <t t-foreach="object.order_line" t-as="line">
+            <t
+                t-set="line_subtotal"
+                t-value="
+                    line.price_subtotal
+                    if tax_excluded
+                    else line.price_total
+                "
+            />
+            <t t-set="current_subtotal" t-value="current_subtotal + line_subtotal"/>
+            <t
+                t-if="(not hasattr(line, 'is_delivery') or not line.is_delivery) and (
+                    line.display_type in ['line_section', 'line_note']
+                    or line.product_type == 'combo'
+                )"
+            >
+                <tr>
+                    <t t-if="line.display_type == 'line_section' or line.product_type == 'combo'">
+                        <td colspan="3" style="padding:16px 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d"><t t-out="line.name or ''">Taking care of Trees Course</t></td>
+                        <t t-set="current_section" t-value="line"/>
+                        <t t-set="current_subtotal" t-value="0"/>
+                    </t>
+                    <t t-elif="line.display_type == 'line_note'">
+                        <td colspan="3" style="padding:8px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;font-style:italic;color:#526b7a"><t t-out="line.name or ''">Taking care of Trees Course</t></td>
+                    </t>
+                </tr>
+            </t>
+            <t t-elif="(not hasattr(line, 'is_delivery') or not line.is_delivery)">
+                <tr>
+                    <td style="padding:12px 8px 12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d"><b style="font-weight:600" t-out="line.product_id.name or ''">Taking care of Trees Course</b></td>
+                    <td align="right" style="padding:12px 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;vertical-align:top"><t t-out="line.product_uom_qty or ''">1</t></td>
+                    <td align="right" style="padding:12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;vertical-align:top;white-space:nowrap">
+                        <t t-if="tax_excluded">
+                            <t t-out="format_amount(line.price_reduce_taxexcl, object.currency_id) or ''">$ 10.00</t>
+                        </t>
+                        <t t-else="">
+                            <t t-out="format_amount(line.price_reduce_taxinc, object.currency_id) or ''">$ 10.00</t>
+                        </t>
+                    </td>
+                </tr>
+            </t>
+            <t
+                t-if="current_section and (
+                    line_last
+                    or object.order_line[line_index+1].display_type == 'line_section'
+                    or object.order_line[line_index+1].product_type == 'combo'
+                    or (
+                        line.combo_item_id
+                        and not object.order_line[line_index+1].combo_item_id
+                    )
+                ) and not line.is_downpayment"
+            >
+                <t t-set="current_section" t-value="None"/>
+                <tr><td colspan="2" align="right" style="padding:8px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#526b7a">Subtotal</td><td align="right" style="padding:8px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;white-space:nowrap"><t t-out="format_amount(current_subtotal, object.currency_id) or ''">$ 10.00</t></td></tr>
+            </t>
+        </t>
+        <t t-if="hasattr(object, 'carrier_id') and object.carrier_id">
+            <tr><td colspan="2" align="right" style="padding:8px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#526b7a">Delivery</td><td align="right" style="padding:8px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;white-space:nowrap"><t t-out="format_amount(object.amount_delivery, object.currency_id) or ''">$ 0.00</t></td></tr>
+        </t>
+        <tr><td colspan="2" align="right" style="padding:8px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#526b7a">Untaxed amount</td><td align="right" style="padding:8px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;white-space:nowrap"><t t-out="format_amount(object.amount_untaxed, object.currency_id) or ''">$ 10.00</t></td></tr>
+        <tr><td colspan="2" align="right" style="padding:8px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#526b7a">Taxes</td><td align="right" style="padding:8px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;white-space:nowrap"><t t-out="format_amount(object.amount_tax, object.currency_id) or ''">$ 0.00</t></td></tr>
+        <tr><td colspan="2" align="right" style="padding:12px 8px 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;font-weight:600;color:#111c2d">Total</td><td align="right" style="padding:12px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:600;color:#111c2d;white-space:nowrap"><t t-out="format_amount(object.amount_total, object.currency_id) or ''">$ 10.00</t></td></tr>
+    </table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr t-if="object.partner_invoice_id">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Bill to</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.partner_invoice_id.street or ''">1201 S Figueroa St</t>
+                <t t-out="object.partner_invoice_id.city or ''">Los Angeles</t>
+                <t t-out="object.partner_invoice_id.state_id.name or ''">California</t>
+                <t t-out="object.partner_invoice_id.zip or ''">90015</t>
+                <t t-out="object.partner_invoice_id.country_id.name or ''">United States</t>
+            </td>
+        </tr>
+        <tr t-if="object.partner_invoice_id and tx_sudo">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Payment method</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-if="tx_sudo.token_id">
+                    <t t-out="tx_sudo.token_id.display_name or ''"></t>
+                </t>
+                <t t-else="">
+                    <t t-out="tx_sudo.provider_id.sudo().name or ''"></t>
+                </t>
+                (<t t-out="format_amount(tx_sudo.amount, object.currency_id) or ''">$ 10.00</t>)
+            </td>
+        </tr>
+        <t t-if="object.partner_shipping_id and not object.only_services">
+            <tr>
+                <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Ship to</td>
+                <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                    <t t-out="object.partner_shipping_id.street or ''">1201 S Figueroa St</t>
+                    <t t-out="object.partner_shipping_id.city or ''">Los Angeles</t>
+                    <t t-out="object.partner_shipping_id.state_id.name or ''">California</t>
+                    <t t-out="object.partner_shipping_id.zip or ''">90015</t>
+                    <t t-out="object.partner_shipping_id.country_id.name or ''">United States</t>
+                </td>
+            </tr>
+            <t t-if="hasattr(object, 'carrier_id') and object.carrier_id">
+                <tr>
+                    <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Shipping method</td>
+                    <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                        <t t-out="object.carrier_id.name or ''"></t>
+                        <t t-if="object.amount_delivery == 0.0">
+                            (Free)
+                        </t>
+                        <t t-else="">
+                            (<t t-out="format_amount(object.amount_delivery, object.currency_id) or ''">$ 10.00</t>)
+                        </t>
+                    </td>
+                </tr>
+                <tr t-if="object.carrier_id.carrier_description">
+                    <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Shipping description</td>
+                    <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="object.carrier_id.carrier_description"/></td>
+                </tr>
+            </t>
+        </t>
+    </table>
+</t>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Questions? Reply to this email and we will get back to you.</p>
+    <div t-if="not is_html_empty(object.user_id.signature)" style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div></field>
+            <field name="report_template_ids" eval="[(4, ref('sale.action_report_saleorder'))]"/>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="mail_template_sale_payment_executed" model="mail.template">
+            <field name="name">Sales: Payment Done</field>
+            <field name="model_id" ref="sale.model_sale_order"/>
+            <field name="subject">{{ object.company_id.name }} {{ (object.get_portal_last_transaction().state == 'pending') and 'Pending Order' or 'Order' }} (Ref {{ object.name or 'n/a' }})</field>
+            <field name="email_from">{{ (object.user_id.email_formatted or user.email_formatted) }}</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">Sent to customers when a payment is received but doesn't immediately confirm their order</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="transaction_sudo" t-value="object.get_portal_last_transaction()"/>
+    <t t-set="is_pending" t-value="transaction_sudo and transaction_sudo.state == 'pending'"/>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">
+        <t t-if="is_pending">Your payment is pending</t>
+        <t t-else="">Payment received</t>
+    </h1>
+    <p style="margin:0 0 20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        A payment with reference <b style="color:#111c2d;font-weight:600" t-out="transaction_sudo.reference or ''">SOOO49</b>
+        for <b style="color:#111c2d;font-weight:600" t-out="format_amount(transaction_sudo.amount, object.currency_id) or ''">$ 10.00</b>
+        for your order <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">S00049</b>
+        <t t-if="is_pending">is pending.</t>
+        <t t-else="">has been confirmed.</t>
+        Thank you for your trust.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td style="background-color:#eff4fa;border-radius:12px;padding:20px 24px">
+        <div style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a">Amount paid</div>
+        <div style="margin:4px 0 10px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:1.2;font-weight:600;color:#111c2d" t-out="format_amount(transaction_sudo.amount, object.currency_id) or ''">$ 10.00</div>
+        <t t-if="is_pending"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#fff1cc;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;font-weight:600;color:#111c2d;white-space:nowrap"><span style="color:#c27c00;font-size:14px">&#9679;</span>&#160;Pending</span></t>
+        <t t-else=""><span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#d2f9f4;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;font-weight:600;color:#111c2d;white-space:nowrap"><span style="color:#00a78f;font-size:14px">&#9679;</span>&#160;Confirmed</span></t>
+    </td></tr></table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Order</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="object.name or ''">S00049</t></td></tr>
+        <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Payment reference</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="transaction_sudo.reference or ''">SOOO49</t></td></tr>
+    </table>
+    <t t-if="is_pending">
+        <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+            <t t-if="object.currency_id.compare_amounts(object.amount_paid + transaction_sudo.amount, object.amount_total) >= 0 and object.state in ('draft', 'sent')">
+                Your order will be confirmed once the payment is confirmed.
+            </t>
+            <t t-else="">
+                Once confirmed,
+                <b style="color:#111c2d;font-weight:600" t-out="format_amount(object.amount_total - object.amount_paid - transaction_sudo.amount, object.currency_id) or ''">$ 10.00</b>
+                will remain to be paid.
+            </t>
+        </p>
+    </t>
+    <t t-else="">
+        <p t-if="object.currency_id.compare_amounts(object.amount_paid, object.amount_total) &lt; 0" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+            <b style="color:#111c2d;font-weight:600" t-out="format_amount(object.amount_total - object.amount_paid, object.currency_id) or ''">$ 10.00</b>
+            remains to be paid.
+        </p>
+    </t>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Questions? Reply to this email and we will get back to you.</p>
+    <div t-if="not is_html_empty(object.user_id.signature)" style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.user_id.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+            </field>
+            <field name="report_template_ids" eval="[(4, ref('sale.action_report_saleorder'))]"/>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="sale.mail_template_sale_cancellation" model="mail.template">
+            <field name="name">Sales: Order Cancellation</field>
+            <field name="model_id" ref="sale.model_sale_order"/>
+            <field name="subject">{{ object.company_id.name }} {{ object.type_name }} Cancelled (Ref {{ object.name or 'n/a' }})</field>
+            <field name="email_from">{{ (object.user_id.email_formatted or object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">Sent automatically to customers when you cancel an order</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="doc_name" t-value="object.type_name"/>
+    <div style="margin:0 0 12px"><span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#ffe4ec;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;font-weight:600;color:#111c2d;white-space:nowrap"><span style="color:#f0487a;font-size:14px">&#9679;</span>&#160;Cancelled</span></div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your <t t-out="doc_name or ''">quotation</t> has been cancelled</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or ''">user</b>,
+        your <t t-out="doc_name or ''">quotation</t> <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">S00052</b>
+        <t t-if="object.origin">(with reference: <t t-out="object.origin or ''">S00052</t>)</t>
+        has been cancelled. You should not be charged further for this order.
+        If any refund is necessary, it will be made as soon as possible.
+    </p>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Questions? Reply to this email and we will get back to you.</p>
+</div>
+            </field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+    </data>
+</odoo>

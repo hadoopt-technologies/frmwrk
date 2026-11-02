@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <!-- The bot was named OdooBot in databases created before: rename it there, unless it was renamed since -->
+    <function model="res.partner" name="write">
+        <value model="res.partner" search="[('id', '=', ref('base.partner_root')), ('name', '=', 'OdooBot'), ('active', 'in', [True, False])]"/>
+        <value eval="{'name': 'SmartMy Bot'}"/>
+    </function>
+
+<data noupdate="1">
+
+    <record id="base.partner_root" model="res.partner">
+        <field name="name">SmartMy Bot</field>
+        <field name="image_1920" type="base64" file="mail/static/src/img/odoobot.png"/>
+    </record>
+
+    <!-- user root should not receive emails at creation -->
+    <record id="base.user_root" model="res.users">
+        <field name="notification_type">inbox</field>
+    </record>
+
+</data></odoo>

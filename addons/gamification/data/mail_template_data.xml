@@ -1,0 +1,219 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="email_template_badge_received" model="mail.template">
+            <field name="name">Gamification: Badge Received</field>
+            <field name="subject">New badge {{ object.badge_id.name }} granted</field>
+            <field name="model_id" ref="gamification.model_gamification_badge_user"/>
+            <field name="partner_to">{{ object.user_id.partner_id.id }}</field>
+            <field name="description">Sent automatically to the user who received a badge</field>
+            <field name="body_html" type="html">
+<t t-set="company" t-value="object.user_id.company_id or user.company_id"/>
+<div style="margin:0;padding:0;background-color:#f8fafd"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px"><tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="o_email_logo"><img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (company.get_base_url(), company.id)" height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/><span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="company.env['ir.http'].sudo()._get_erp_name()"/></td><td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/></tr></table></td></tr><tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <div style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Your badge</div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">You received the <t t-out="object.badge_id.name or ''"></t> badge</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Congratulations <b style="color:#111c2d;font-weight:600" t-out="object.user_id.name or ''"></b>! You just received the badge <b style="color:#111c2d;font-weight:600" t-out="object.badge_id.name or ''"></b>.
+        <t t-if="object.sender_id">This badge was granted by <b style="color:#111c2d;font-weight:600" t-out="object.sender_id.name or ''"></b>.</t>
+    </p>
+    <table t-if="not is_html_empty(object.badge_id.description)" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px">
+        <tr><td style="background-color:#eff4fa;border-radius:12px;padding:16px 20px">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+                <td width="96" valign="middle" style="padding-right:16px">
+                    <img t-attf-src="/web/image/gamification.badge/{{ object.badge_id.id }}/image_128/80x80" width="80" height="80" style="display:block;border:0;width:80px;height:80px" t-att-alt="object.badge_id.name"/>
+                </td>
+                <td valign="middle" style="margin-top:6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111c2d" t-out="object.badge_id.description or ''"></td>
+            </tr></table>
+        </td></tr>
+    </table>
+    <t t-if="object.comment">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px"><tr><td style="background-color:#eff4fa;border-radius:12px;padding:16px 20px">
+            <div style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a"><b style="color:#111c2d;font-weight:600" t-out="object.sender_id.name or ''"></b></div>
+            <div style="margin-top:6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111c2d" t-out="object.comment or ''"></div>
+        </td></tr></table>
+    </t>
+    <div t-if="object.sender_id.signature" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.sender_id.signature or ''"></t>
+    </div>
+</td></tr><tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a"><p style="margin:0 0 8px">You got this because you received a badge at <t t-out="company.name or ''">YourCompany</t>.</p>
+<p style="margin:0 0 8px"><t t-out="company.phone or ''">+1 650-123-4567</t><t t-if="company.email"> · <a t-attf-href="mailto:{{ company.email }}" style="color:#526b7a;text-decoration:underline" t-out="company.email or ''">info@yourcompany.com</a></t><t t-if="company.website"> · <a t-att-href="company.website" style="color:#526b7a;text-decoration:underline" t-out="company.website or ''">http://www.example.com</a></t></p><p style="margin:0 0 8px"><t t-out="company.name"/></p><p style="margin:0">Sent by <t t-out="company.env['ir.http'].sudo()._get_erp_name()"/></p></td></tr></table></td></tr></table></div></field>
+            <field name="lang">{{ object.user_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="email_template_goal_reminder" model="mail.template">
+            <field name="name">Gamification: Reminder For Goal Update</field>
+            <field name="model_id" ref="gamification.model_gamification_goal"/>
+            <field name="partner_to">{{ object.user_id.partner_id.id }}</field>
+            <field name="description">Sent automatically to participant who haven't updated their goal</field>
+            <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Reminder: update your goal</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        You have not updated your progress for the goal <b style="color:#111c2d;font-weight:600" t-out="object.definition_id.name or ''"></b>
+        (currently reached at <b style="color:#111c2d;font-weight:600"><t t-out="object.completeness or ''"></t>%</b>) for at least
+        <b style="color:#111c2d;font-weight:600"><t t-out="object.remind_update_delay or ''"></t> days</b>. Do not forget to do it: until you do, the challenge keeps your old progress.
+    </p>
+    <div t-if="object.challenge_id.manager_id.signature" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object.challenge_id.manager_id.signature or ''"></t>
+    </div>
+</div></field>
+            <field name="lang">{{ object.user_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+        
+        <record id="simple_report_template" model="mail.template">
+            <field name="name">Gamification: Challenge Report</field>
+            <field name="model_id" ref="gamification.model_gamification_challenge"/>
+            <field name="description">Send a challenge report to all participants</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="object_ctx" t-value="ctx.get('object')"/>
+    <t t-set="company" t-value="object_ctx and object_ctx.company_id or user.company_id"/>
+    <t t-set="challenge_lines" t-value="ctx.get('challenge_lines', [])"/>
+    <t t-if="object.visibility_mode == 'personal'">
+        <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your progress</h1>
+        <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">Here is your current progress in the challenge <b style="color:#111c2d;font-weight:600" t-out="object.name or ''"></b>.</p>
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Personal performance</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+            <tr>
+                <td style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a;width:40%">Goals</td>
+                <td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Target</td>
+                <td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Current</td>
+                <td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Completeness</td>
+            </tr>
+            <tr t-foreach="challenge_lines" t-as="line">
+                <td style="padding:12px 8px 12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d;vertical-align:top">
+                    <b style="font-weight:600" t-out="line['name'] or ''"></b>
+                    <t t-if="line['suffix'] or line['monetary']">
+                        <br/><span style="font-size:13px;color:#526b7a">(<t t-out="line['full_suffix'] or ''"></t>)</span>
+                    </t>
+                </td>
+                <td align="right" style="padding:12px 0 12px 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d;vertical-align:top;white-space:nowrap"><t t-out="&quot;%.2f&quot; % line['target'] or ''"></t>
+                    <t t-if="line['suffix']" t-out="line['suffix'] or ''"></t>
+                </td>
+                <td align="right" style="padding:12px 0 12px 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d;vertical-align:top;white-space:nowrap"><t t-out="&quot;%.2f&quot; % line['current'] or ''"></t>
+                    <t t-if="line['suffix']" t-out="line['suffix'] or ''"></t>
+                </td>
+                <td align="right" style="padding:12px 0 12px 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top;white-space:nowrap"><t t-out="int(line['completeness']) or ''"></t>%</td>
+            </tr>
+        </table>
+    </t>
+    <t t-else="">
+        <h1 t-if="object.visibility_mode == 'ranking'" style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Leaderboard</h1>
+        <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">Challenge: <b style="color:#111c2d;font-weight:600" t-out="object.name or ''"></b>.</p>
+        <t t-foreach="challenge_lines" t-as="line">
+            <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Top achievers for goal <t t-out="line['name'] or ''"></t></div>
+            <!-- Podium -->
+            <t t-if="len(line['goals']) == 2">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 16px;table-layout:fixed">
+                    <tr>
+                        <t t-set="top_goals" t-value="line['goals'][:3]"/>
+                        <t t-foreach="top_goals" t-as="goal">
+                            <td align="center" valign="bottom" style="width:32%;padding:0 4px">
+                                <t t-if="goal_index == 0">
+                                    <t t-set="heightB" t-value="75"/>
+                                    <t t-set="bgColor" t-value="'#e5f5ff'"/>
+                                    <t t-set="fgColor" t-value="'#111c2d'"/>
+                                    <t t-set="fontSize" t-value="32"/>
+                                    <t t-set="podiumPosition" t-value="'2'"/>
+                                </t>
+                                <t t-elif="goal_index == 1">
+                                    <t t-set="heightB" t-value="115"/>
+                                    <t t-set="bgColor" t-value="'#00a1ff'"/>
+                                    <t t-set="fgColor" t-value="'#ffffff'"/>
+                                    <t t-set="fontSize" t-value="44"/>
+                                    <t t-set="podiumPosition" t-value="'1'"/>
+                                </t>
+                                <t t-elif="goal_index == 2">
+                                    <t t-set="heightB" t-value="55"/>
+                                    <t t-set="bgColor" t-value="'#eff4fa'"/>
+                                    <t t-set="fgColor" t-value="'#111c2d'"/>
+                                    <t t-set="fontSize" t-value="26"/>
+                                    <t t-set="podiumPosition" t-value="'3'"/>
+                                </t>
+                                <img width="48" height="48" style="display:block;margin:0 auto 6px;width:48px;height:48px;border-radius:50%;object-fit:cover;border:0" t-att-src="image_data_uri(object.env['res.users'].browse(goal['user_id']).partner_id.image_128)" t-att-alt="goal['name']"/>
+                                <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.3;font-weight:600;color:#111c2d" t-out="goal['name'] or ''"></div>
+                                <div t-attf-style="background-color:{{ bgColor }};height:{{ heightB }}px;border-radius:8px 8px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:{{ fontSize }}px;line-height:{{ heightB }}px;font-weight:600;color:{{ fgColor }};text-align:center" t-out="podiumPosition or ''"></div>
+                                <div style="padding:6px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a">
+                                    <t t-out="&quot;%.2f&quot; % goal['current'] or ''"></t>
+                                    <t t-if="line['suffix'] or line['monetary']">
+                                        <t t-out="line['full_suffix'] or ''"></t>
+                                    </t>
+                                </div>
+                            </td>
+                        </t>
+                    </tr>
+                </table>
+            </t>
+            <!-- data table -->
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+                <tr>
+                    <td align="center" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a;width:15%">Rank</td>
+                    <td style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a;width:25%">Name</td>
+                    <td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a;width:30%">Performance
+                        <t t-if="line['suffix']">
+                            (<t t-out="line['suffix'] or ''"></t>)
+                        </t>
+                        <t t-elif="line['monetary']">
+                            (<t t-out="company.currency_id.symbol or ''"></t>)
+                        </t>
+                    </td>
+                    <td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a;width:30%">Completeness</td>
+                </tr>
+                <tr t-foreach="line['goals']" t-as="goal">
+                    <td align="center" style="padding:12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><t t-out="goal['rank']+1 or ''"></t></td>
+                    <td style="padding:12px 8px 12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d;vertical-align:top"><t t-out="goal['name'] or ''"></t></td>
+                    <td align="right" style="padding:12px 0 12px 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d;vertical-align:top;white-space:nowrap"><t t-out="&quot;%.2f&quot; % goal['current'] or ''"></t><br/><span style="font-size:13px;color:#526b7a">on <t t-out="&quot;%.2f&quot; % line['target'] or ''"></t></span></td>
+                    <td align="right" style="padding:12px 0 12px 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top;white-space:nowrap"><t t-out="int(goal['completeness']) or ''"></t>%</td>
+                </tr>
+            </table>
+        </t>
+    </t>
+</div>
+            </field>
+        </record>
+
+        <record id="mail_template_data_new_rank_reached" model="mail.template">
+            <field name="name">Gamification: New Rank Reached</field>
+            <field name="model_id" ref="base.model_res_users"/>
+            <field name="subject">New rank: {{ object.rank_id.name }}</field>
+            <field name="email_to"></field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">Sent automatically when user reaches a new rank</field>
+            <field name="body_html" type="html">
+<div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 8px"><tr>
+        <td valign="top">
+            <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">You reached a new rank: <t t-out="object.rank_id.name or ''">Newbie</t></h1>
+            <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+                Congratulations <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">Joel Willis</b>! You just reached a new rank: <b style="color:#111c2d;font-weight:600" t-out="object.rank_id.name or ''">Newbie</b>.
+                <t t-if="object.next_rank_id.name">Continue your work to become a <b style="color:#111c2d;font-weight:600" t-out="object.next_rank_id.name or ''">Student</b>!</t>
+            </p>
+        </td>
+        <td width="96" align="right" valign="top" style="padding-left:16px">
+            <img t-attf-src="/web/image/gamification.karma.rank/{{ object.rank_id.id }}/image_128" width="80" height="80" style="display:block;border:0;width:80px;height:80px" t-att-alt="object.rank_id.name"/>
+        </td>
+    </tr></table>
+    <t t-set="gamification_redirection_data" t-value="object.get_gamification_redirection_data()"/>
+    <t t-foreach="gamification_redirection_data" t-as="data">
+        <t t-set="url" t-value="data['url']"/>
+        <t t-set="label" t-value="data['label']"/>
+        <t t-if="data_first">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-att-href="url" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px" t-out="label or ''">LABEL</a></td></tr></table>
+        </t>
+        <p t-else="" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a"><a t-att-href="url" style="color:#111c2d;text-decoration:underline" t-out="label or ''">LABEL</a></p>
+    </t>
+    <div t-if="not user.share and user.active" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="user.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+    <div t-else="" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="user.company_id.name or ''"/>
+    </div>
+</div></field>
+            <field name="lang">{{ object.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+    </data>
+</odoo>

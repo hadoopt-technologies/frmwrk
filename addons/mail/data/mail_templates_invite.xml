@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <template id="mail_notification_invite" inherit_id="mail.mail_notification_layout" primary="True">
+            <xpath expr="//td[@t-if='subtitles']" position="before">
+                <t t-if="not has_button_access">
+                    <t t-set="subtitles" t-value="False" />
+                </t>
+            </xpath>
+            <xpath expr="//div[@t-out='message.body']" position="replace">
+                <div>
+                    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+                        <b style="color:#111c2d;font-weight:600" t-out="message.author_id.name"/> (<t t-out="message.author_id.email"/>)
+                        added you as a follower of this <t t-out="model_description"/>.
+                    </p>
+                    <table t-if="len(message.body) > 0" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 4px"><tr>
+                        <td style="background-color:#eff4fa;border-radius:12px;padding:16px 20px">
+                            <div style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a"><b style="color:#111c2d;font-weight:600" t-out="message.author_id.name"/></div>
+                            <div style="margin-top:6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111c2d"><t t-out="message.body"/></div>
+                        </td>
+                    </tr></table>
+                </div>
+            </xpath>
+            <xpath expr="//span[@id='mail_unfollow']/a" position="before">
+                <t>Not interested in this? </t>
+            </xpath>
+        </template>
+    </data>
+</odoo>

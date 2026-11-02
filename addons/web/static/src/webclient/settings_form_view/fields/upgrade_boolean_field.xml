@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<templates xml:space="preserve">
+
+    <t t-name="web.UpgradeBooleanField" t-inherit="web.BooleanField" t-inherit-mode="primary">
+        <xpath expr="//CheckBox" position="attributes">
+            <attribute name="disabled">props.readonly or !isEnterprise</attribute>
+        </xpath>
+    </t>
+
+</templates>

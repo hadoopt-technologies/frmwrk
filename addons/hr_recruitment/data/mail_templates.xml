@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo><data noupdate="1">
+
+    <template id="candidate_hired_template">
+Employee created: <a href="#" t-att-data-oe-id="candidate.employee_id.id" data-oe-model="hr.employee"><t t-esc="candidate.employee_id.name"/></a>
+    </template>
+
+    <!-- The light layout on a white canvas: the body and the outer canvas table lose the #f8fafd background. -->
+    <template id="mail_notification_light_without_background" inherit_id="mail.mail_notification_light">
+        <xpath expr="//body" position="attributes">
+            <attribute name="style">margin:0; padding:0; background-color:#ffffff;</attribute>
+        </xpath>
+        <xpath expr="//body/table[@role='presentation']" position="attributes">
+            <attribute name="style">background-color:#ffffff;</attribute>
+        </xpath>
+    </template>
+
+</data></odoo>

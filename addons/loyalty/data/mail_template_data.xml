@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <record id="mail_template_gift_card" model="mail.template">
+        <field name="name">Gift Card: Gift Card Information</field>
+        <field name="model_id" ref="model_loyalty_card"/>
+        <field name="subject">Your Gift Card at {{ object.company_id.name }}</field>
+        <field name="partner_to">{{ object._get_mail_partner().id }}</field>
+        <field name="lang">{{ object._get_mail_partner().lang }}</field>
+        <field name="description">Sent to customer who purchased a gift card</field>
+        <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Here is your gift card</h1>
+    <p style="margin:0 0 20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Use the code below when you shop with <b style="color:#111c2d;font-weight:600" t-out="object.company_id.name or ''">YourCompany</b>. The gift card PDF is attached.
+    </p>
+    <p style="margin:0 0 20px">
+        <img src="/loyalty/static/img/gift_card.png" width="200" height="200" alt="Gift card" style="display:block;border:0;width:200px;height:200px"/>
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td style="background-color:#eff4fa;border-radius:12px;padding:20px 24px">
+        <div style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a">Gift card value</div>
+        <div style="margin:4px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:32px;line-height:1.2;font-weight:600;color:#111c2d" t-out="format_amount(object.points, object.currency_id) or ''">$ 150.00</div>
+    </td></tr></table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px"><tr><td align="center" style="background-color:#eff4fa;border-radius:12px;padding:20px 16px">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a">Gift card code</div>
+        <div style="font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:22px;line-height:1.3;font-weight:500;letter-spacing:.08em;color:#111c2d;word-break:break-all" t-out="object.code or ''">4f10-15d6-41b7-b04c-7b3e</div>
+        <div t-if="object.expiration_date" style="margin-top:6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a">Card expires <t t-out="format_date(object.expiration_date) or ''">05/05/2021</t></div>
+    </td></tr></table>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-attf-href="{{ object.get_base_url() }}/shop" target="_blank" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">Use it now</a></td></tr></table>
+</div>
+        </field>
+        <field name="report_template_ids" eval="[(4, ref('loyalty.report_gift_card'))]"/>
+        <field name="auto_delete" eval="True"/>
+    </record>
+
+    <record id="mail_template_loyalty_card" model="mail.template">
+        <field name="name">Coupon: Coupon Information</field>
+        <field name="model_id" ref="loyalty.model_loyalty_card"/>
+        <field name="subject">Your reward coupon from {{ object.program_id.company_id.name }} </field>
+        <field name="email_from">{{ object.program_id.company_id.email }}</field>
+        <field name="partner_to">{{ object._get_mail_partner().id }}</field>
+        <field name="lang">{{ object._get_mail_partner().lang }}</field>
+        <field name="description">Sent to customer with coupon information</field>
+        <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">
+        <t t-if="object._get_mail_partner().name">Congratulations <t t-out="object._get_mail_partner().name or ''">Brandon Freeman</t>, here is your reward</t>
+        <t t-else="">Here is your reward</t>
+    </h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Here is your reward from <b style="color:#111c2d;font-weight:600" t-out="object.program_id.company_id.name or ''">YourCompany</b>.
+    </p>
+    <t t-foreach="object.program_id.reward_ids" t-as="reward">
+        <t t-if="reward.required_points &lt;= object.points">
+            <p style="margin:0 0 12px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d" t-esc="reward.description">Reward Description</p>
+        </t>
+    </t>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:4px 0 20px"><tr><td align="center" style="background-color:#eff4fa;border-radius:12px;padding:20px 16px">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a">Your promo code</div>
+        <div style="font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:22px;line-height:1.3;font-weight:500;letter-spacing:.08em;color:#111c2d;word-break:break-all" t-out="object.code or ''">15637502648479132902</div>
+        <div t-if="object.expiration_date" style="margin-top:6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a">Use it before <t t-out="format_date(object.expiration_date) or ''">2021-06-16</t></div>
+    </td></tr></table>
+    <t t-foreach="object.program_id.rule_ids" t-as="rule">
+        <p t-if="rule.minimum_qty not in [0, 1]" style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+            Minimum purchase of <b style="color:#111c2d;font-weight:600" t-out="rule.minimum_qty or ''">10</b> products
+        </p>
+        <p t-if="rule.minimum_amount != 0.00" style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+            Valid for purchase above <b style="color:#111c2d;font-weight:600"><t t-out="rule.company_id.currency_id.symbol or ''">$</t><t t-out="'%0.2f' % float(rule.minimum_amount) or ''">10.00</t></b>
+        </p>
+    </t>
+    <p style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Thank you.</p>
+    <div t-if="object._get_signature()" style="margin:16px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="object._get_signature() or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+        </field>
+        <field name="report_template_ids" eval="[(4, ref('loyalty.report_loyalty_card'))]"/>
+        <field name="auto_delete" eval="True"/>
+    </record>
+</odoo>

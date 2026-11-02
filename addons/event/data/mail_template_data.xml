@@ -1,0 +1,319 @@
+<?xml version="1.0"?>
+<odoo>
+    <data noupdate="1">
+
+        <record id="event_registration_mail_template_badge" model="mail.template">
+            <field name="name">Event: Registration Badge</field>
+            <field name="model_id" ref="event.model_event_registration"/>
+            <field name="subject">Your badge for {{ object.event_id.name }}</field>
+            <field name="email_from">{{ (object.event_id.organizer_id.email_formatted or object.event_id.company_id.email_formatted or user.email_formatted or '') }}</field>
+            <field name="email_to">{{ (object.email and '"%s" &lt;%s&gt;' % (object.name, object.email) or object.partner_id.email_formatted or '') }}</field>
+            <field name="description">Sent automatically to someone after they registered to an event</field>
+            <field name="body_html" type="html">
+<t t-set="date_begin" t-value="format_datetime(object.event_id.date_begin, tz='UTC', dt_format=&quot;yyyyMMdd'T'HHmmss'Z'&quot;)"/>
+<t t-set="date_end" t-value="format_datetime(object.event_id.date_end, tz='UTC', dt_format=&quot;yyyyMMdd'T'HHmmss'Z'&quot;)"/>
+<t t-set="is_online" t-value="'is_published' in object.event_id and object.event_id.is_published"/>
+<t t-set="event_organizer" t-value="object.event_id.organizer_id"/>
+<t t-set="event_address" t-value="object.event_id.address_id"/>
+<t t-set="registration_ids" t-value="object.ids if not is_sale else object._get_event_registration_ids_from_order()"/>
+<t t-set="company" t-value="object.company_id or object.event_id.company_id or user.company_id"/>
+<t t-set="location" t-value="''"/>
+<t t-if="event_address">
+    <t t-if="object.event_id.address_id.street"><t t-set="location" t-value="object.event_id.address_id.street"/></t>
+    <t t-if="object.event_id.address_id.street2"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.street2)"/></t>
+    <t t-if="object.event_id.address_id.city"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.city)"/></t>
+    <t t-if="object.event_id.address_id.state_id.name"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.state_id.name)"/></t>
+    <t t-if="object.event_id.address_id.zip"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.zip)"/></t>
+    <t t-if="object.event_id.address_id.country_id.name"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.country_id.name)"/></t>
+</t>
+<div style="margin:0;padding:0;background-color:#f8fafd"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px"><tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="o_email_logo"><img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (object.get_base_url(), company.id)" height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/><span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="company.env['ir.http'].sudo()._get_erp_name()"/></td><td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/></tr></table></td></tr><tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <div style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Your registration: <b style="color:#111c2d;font-weight:600" t-out="object.name or 'Guest'">Guest</b></div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your badge for <t t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</t></h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">Hello <b style="color:#111c2d;font-weight:600" t-out="object.name or 'Guest'">Guest</b>, your badge for <t t-if="is_online"><a t-att-href="object.event_id.website_url" style="color:#111c2d;font-weight:600;text-decoration:underline" t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</a></t><t t-else=""><b style="color:#111c2d;font-weight:600" t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</b></t> is attached to this email.</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-attf-href="/event/{{ object.event_id.id }}/my_tickets?badge_mode=1&amp;registration_ids={{ registration_ids }}&amp;tickets_hash={{ object.event_id._get_tickets_access_hash(registration_ids) }}" target="_blank" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">Download badges</a></td></tr></table>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        Add this event to your calendar:
+        <a t-attf-href="https://www.google.com/calendar/render?action=TEMPLATE&amp;text={{ object.event_id.name }}&amp;dates={{ date_begin }}/{{ date_end }}&amp;location={{ location }}&amp;details={{ object.event_id._get_external_description_url_encoded() }}" target="new" style="color:#111c2d;text-decoration:underline">Google</a> &#183;
+        <a t-attf-href="/event/{{ slug(object.event_id) }}/ics{{ '?lang=%s' % ctx['lang'] if ctx.get('lang') else '' }}" style="color:#111c2d;text-decoration:underline">iCal/Outlook</a> &#183;
+        <a t-attf-href="https://calendar.yahoo.com/?v=60&amp;view=d&amp;type=20&amp;title={{ object.event_id.name }}&amp;in_loc={{ location }}&amp;st={{ format_datetime(object.event_id.date_begin, tz='UTC', dt_format='yyyyMMdd\'T\'HHmmss') }}&amp;et={{ format_datetime(object.event_id.date_end, tz='UTC', dt_format='yyyyMMdd\'T\'HHmmss') }}" target="new" style="color:#111c2d;text-decoration:underline">Yahoo</a>
+    </p>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Details</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">From</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.event_id.date_begin" t-options='{"widget": "datetime", "date_only": True, "tz_name": object.event_id.date_tz, "format": "long"}'>May 4, 2021</t>
+                - <t t-out="object.event_id.date_begin" t-options='{"widget": "datetime", "time_only": True, "tz_name": object.event_id.date_tz, "hide_seconds": True, "format": "short"}'>7:00 AM</t>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">To</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.event_id.date_end" t-options='{"widget": "datetime", "date_only": True, "tz_name": object.event_id.date_tz, "format": "long"}'>May 6, 2021</t>
+                - <t t-out="object.event_id.date_end" t-options='{"widget": "datetime", "time_only": True, "tz_name": object.event_id.date_tz, "hide_seconds": True, "format": "short"}'>5:00 PM</t>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Time zone</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.event_id.date_tz or ''">Europe/Brussels</td>
+        </tr>
+        <tr t-if="event_address">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Where</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-if="object.event_id.address_id.name"><t t-out="object.event_id.address_id.name or ''">Teksa SpA</t><br/></t>
+                <t t-if="object.event_id.address_id.street"><t t-out="object.event_id.address_id.street or ''">Puerto Madero 9710</t><br/></t>
+                <t t-if="object.event_id.address_id.street2"><t t-out="object.event_id.address_id.street2 or ''">Of A15, Santiago (RM)</t><br/></t>
+                <t t-if="object.event_id.address_id.city"><t t-out="object.event_id.address_id.city or ''">Pudahuel</t>,</t>
+                <t t-if="object.event_id.address_id.state_id.name"><t t-out="object.event_id.address_id.state_id.name or ''">C1</t>,</t>
+                <t t-if="object.event_id.address_id.zip"><t t-out="object.event_id.address_id.zip or ''">98450</t></t>
+                <t t-if="object.event_id.address_id.country_id.name"><br/><t t-out="object.event_id.address_id.country_id.name or ''">Argentina</t></t>
+            </td>
+        </tr>
+    </table>
+    <t t-if="event_address and location">
+        <a t-if="event_address.static_map_url and event_address.static_map_url_is_valid" t-attf-href="https://maps.google.com/maps?q={{ location }}" target="new" style="display:block;margin:0 0 24px">
+            <img t-att-src="event_address.static_map_url" width="536" alt="Google Maps" style="display:block;border:0;width:100%;height:auto;border-radius:12px"/>
+        </a>
+        <p t-else="" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a"><a t-attf-href="https://maps.google.com/maps?q={{ location }}" target="new" style="color:#111c2d;text-decoration:underline">See location on Google Maps</a></p>
+    </t>
+    <t t-if="event_organizer">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Questions about this event? Contact the organizer</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+            <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Organizer</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="event_organizer.name or ''">YourCompany</td></tr>
+            <tr t-if="event_organizer.email"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Email</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><a t-attf-href="mailto:{{ event_organizer.email }}" style="color:#111c2d;text-decoration:underline" t-out="event_organizer.email or ''">info@yourcompany.com</a></td></tr>
+            <tr t-if="event_organizer.phone"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Phone</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="event_organizer.phone or ''">+1 650-123-4567</td></tr>
+        </table>
+    </t>
+    <p t-if="is_online" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Get the best mobile experience: <a href="/event" style="color:#111c2d;text-decoration:underline">install our mobile app</a>.</p>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        See you soon,<br/>
+        <t t-if="event_organizer"><t t-out="event_organizer.name or ''">YourCompany</t></t>
+        <t t-else="">The <t t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</t> Team</t>
+    </p>
+</td></tr><tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a"><p style="margin:0 0 8px">You got this because you registered for <t t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</t>.</p>
+<p t-if="is_online" style="margin:0 0 8px">Discover <a href="/event" style="color:#526b7a;text-decoration:underline">all our events</a>.</p>
+<p t-if="company.website" style="margin:0 0 8px"><a target="_blank" t-att-href="company.website" style="color:#526b7a;text-decoration:underline" t-out="company.website">www.example.com</a></p><p style="margin:0 0 8px"><t t-out="company.name"/></p><p style="margin:0">Sent by <t t-out="company.env['ir.http'].sudo()._get_erp_name()"/></p></td></tr></table></td></tr></table></div>
+            </field>
+            <field name="report_template_ids" eval="[(4, ref('event.action_report_event_registration_badge'))]"/>
+            <field name="lang">{{ object.event_id.lang or object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <record id="event_subscription" model="mail.template">
+            <field name="name">Event: Registration Confirmation</field>
+            <field name="model_id" ref="event.model_event_registration"/>
+            <field name="subject">Your registration at {{ object.event_id.name }}</field>
+            <field name="email_from">{{ (object.event_id.organizer_id.email_formatted or object.event_id.company_id.email_formatted or user.email_formatted or '') }}</field>
+            <field name="email_to">{{ (object.email and '"%s" &lt;%s&gt;' % (object.name, object.email) or object.partner_id.email_formatted or '') }}</field>
+            <field name="description">Sent to attendees after registering to an event</field>
+            <field name="body_html" type="html">
+<t t-set="date_begin" t-value="format_datetime(object.event_id.date_begin, tz='UTC', dt_format=&quot;yyyyMMdd'T'HHmmss'Z'&quot;)"/>
+<t t-set="date_end" t-value="format_datetime(object.event_id.date_end, tz='UTC', dt_format=&quot;yyyyMMdd'T'HHmmss'Z'&quot;)"/>
+<t t-set="is_online" t-value="'is_published' in object.event_id and object.event_id.is_published"/>
+<t t-set="is_sale" t-value="'sale_order_id' in object and object.sale_order_id"/>
+<t t-set="event_organizer" t-value="object.event_id.organizer_id"/>
+<t t-set="event_address" t-value="object.event_id.address_id"/>
+<t t-set="registration_ids" t-value="object.ids if not is_sale else object._get_event_registration_ids_from_order()"/>
+<t t-set="company" t-value="object.company_id or object.event_id.company_id or user.company_id"/>
+<t t-set="location" t-value="''"/>
+<t t-if="event_address">
+    <t t-if="object.event_id.address_id.street"><t t-set="location" t-value="object.event_id.address_id.street"/></t>
+    <t t-if="object.event_id.address_id.street2"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.street2)"/></t>
+    <t t-if="object.event_id.address_id.city"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.city)"/></t>
+    <t t-if="object.event_id.address_id.state_id.name"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.state_id.name)"/></t>
+    <t t-if="object.event_id.address_id.zip"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.zip)"/></t>
+    <t t-if="object.event_id.address_id.country_id.name"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.country_id.name)"/></t>
+</t>
+<div style="margin:0;padding:0;background-color:#f8fafd"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px"><tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="o_email_logo"><img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (object.get_base_url(), company.id)" height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/><span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="company.env['ir.http'].sudo()._get_erp_name()"/></td><td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/></tr></table></td></tr><tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <div style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Your registration: <b style="color:#111c2d;font-weight:600" t-out="object.name or 'Guest'">Guest</b></div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">You're registered for <t t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</t></h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.name or 'Guest'">Guest</b>, we are happy to confirm your registration to the event <t t-if="is_online"><a t-att-href="object.event_id.website_url" style="color:#111c2d;font-weight:600;text-decoration:underline" t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</a></t><t t-else=""><b style="color:#111c2d;font-weight:600" t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</b></t>.
+        <t t-if="object.partner_id and object.partner_id.name and object.partner_id.name != object.name">
+            This ticket was registered by <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name"/>.
+        </t>
+    </p>
+    <p t-if="is_sale" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        The order for this ticket has reference <b style="color:#111c2d;font-weight:600" t-out="object.sale_order_id.name"/>
+        and was placed on <b style="color:#111c2d;font-weight:600" t-out="object.sale_order_id.date_order.date()"/><t t-if="object.sale_order_line_id.price_total"> for an amount of
+            <b style="color:#111c2d;font-weight:600" t-out="object.sale_order_line_id.price_total" t-options="{'widget': 'monetary', 'display_currency': object.sale_order_line_id.currency_id}"/></t>.
+    </p>
+    <table t-if="object.barcode" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px"><tr>
+        <td align="center" style="background-color:#eff4fa;border-radius:12px;padding:16px 20px">
+            <img t-attf-src="/report/barcode/QR/{{object.barcode}}?&amp;width=100&amp;height=100&amp;quiet=0" width="100" height="100" alt="QR Code" style="display:block;border:0;width:100px;height:100px"/>
+        </td>
+    </tr></table>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-attf-href="/event/{{ object.event_id.id }}/my_tickets?registration_ids={{ registration_ids }}&amp;tickets_hash={{ object.event_id._get_tickets_access_hash(registration_ids) }}&amp;responsive_html=1" target="_blank" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">View tickets</a></td></tr></table>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        Add this event to your calendar:
+        <a t-attf-href="https://www.google.com/calendar/render?action=TEMPLATE&amp;text={{ object.event_id.name }}&amp;dates={{ date_begin }}/{{ date_end }}&amp;location={{ location }}&amp;details={{ object.event_id._get_external_description_url_encoded() }}" target="new" style="color:#111c2d;text-decoration:underline">Google</a> &#183;
+        <a t-attf-href="/event/{{ slug(object.event_id) }}/ics{{ '?lang=%s' % ctx['lang'] if ctx.get('lang') else '' }}" style="color:#111c2d;text-decoration:underline">iCal/Outlook</a> &#183;
+        <a t-attf-href="https://calendar.yahoo.com/?v=60&amp;view=d&amp;type=20&amp;title={{ object.event_id.name }}&amp;in_loc={{ location }}&amp;st={{ format_datetime(object.event_id.date_begin, tz='UTC', dt_format='yyyyMMdd\'T\'HHmmss') }}&amp;et={{ format_datetime(object.event_id.date_end, tz='UTC', dt_format='yyyyMMdd\'T\'HHmmss') }}" target="new" style="color:#111c2d;text-decoration:underline">Yahoo</a>
+    </p>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Details</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">From</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.event_id.date_begin" t-options='{"widget": "datetime", "date_only": True, "tz_name": object.event_id.date_tz, "format": "long"}'>May 4, 2021</t>
+                - <t t-out="object.event_id.date_begin" t-options='{"widget": "datetime", "time_only": True, "tz_name": object.event_id.date_tz, "hide_seconds": True, "format": "short"}'>7:00 AM</t>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">To</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.event_id.date_end" t-options='{"widget": "datetime", "date_only": True, "tz_name": object.event_id.date_tz, "format": "long"}'>May 6, 2021</t>
+                - <t t-out="object.event_id.date_end" t-options='{"widget": "datetime", "time_only": True, "tz_name": object.event_id.date_tz, "hide_seconds": True, "format": "short"}'>5:00 PM</t>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Time zone</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.event_id.date_tz or ''">Europe/Brussels</td>
+        </tr>
+        <tr t-if="event_address">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Where</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-if="object.event_id.address_id.name"><t t-out="object.event_id.address_id.name or ''">Teksa SpA</t><br/></t>
+                <t t-if="object.event_id.address_id.street"><t t-out="object.event_id.address_id.street or ''">Puerto Madero 9710</t><br/></t>
+                <t t-if="object.event_id.address_id.street2"><t t-out="object.event_id.address_id.street2 or ''">Of A15, Santiago (RM)</t><br/></t>
+                <t t-if="object.event_id.address_id.city"><t t-out="object.event_id.address_id.city or ''">Pudahuel</t>,</t>
+                <t t-if="object.event_id.address_id.state_id.name"><t t-out="object.event_id.address_id.state_id.name or ''">C1</t>,</t>
+                <t t-if="object.event_id.address_id.zip"><t t-out="object.event_id.address_id.zip or ''">98450</t></t>
+                <t t-if="object.event_id.address_id.country_id.name"><br/><t t-out="object.event_id.address_id.country_id.name or ''">Argentina</t></t>
+            </td>
+        </tr>
+    </table>
+    <t t-if="event_address and location">
+        <a t-if="event_address.static_map_url and event_address.static_map_url_is_valid" t-attf-href="https://maps.google.com/maps?q={{ location }}" target="new" style="display:block;margin:0 0 24px">
+            <img t-att-src="event_address.static_map_url" width="536" alt="Google Maps" style="display:block;border:0;width:100%;height:auto;border-radius:12px"/>
+        </a>
+        <p t-else="" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a"><a t-attf-href="https://maps.google.com/maps?q={{ location }}" target="new" style="color:#111c2d;text-decoration:underline">See location on Google Maps</a></p>
+    </t>
+    <t t-if="event_organizer">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Questions about this event? Contact the organizer</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+            <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Organizer</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="event_organizer.name or ''">YourCompany</td></tr>
+            <tr t-if="event_organizer.email"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Email</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><a t-attf-href="mailto:{{ event_organizer.email }}" style="color:#111c2d;text-decoration:underline" t-out="event_organizer.email or ''">info@yourcompany.com</a></td></tr>
+            <tr t-if="event_organizer.phone"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Phone</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="event_organizer.phone or ''">+1 650-123-4567</td></tr>
+        </table>
+    </t>
+    <p t-if="is_online" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Get the best mobile experience: <a href="/event" style="color:#111c2d;text-decoration:underline">install our mobile app</a>.</p>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        See you soon,<br/>
+        <t t-if="event_organizer"><t t-out="event_organizer.name or ''">YourCompany</t></t>
+        <t t-else="">The <t t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</t> Team</t>
+    </p>
+</td></tr><tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a"><p style="margin:0 0 8px">You got this because you registered for <t t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</t>.</p>
+<p t-if="is_online" style="margin:0 0 8px">Discover <a href="/event" style="color:#526b7a;text-decoration:underline">all our events</a>.</p>
+<p t-if="company.website" style="margin:0 0 8px"><a target="_blank" t-att-href="company.website" style="color:#526b7a;text-decoration:underline" t-out="company.website">www.example.com</a></p><p style="margin:0 0 8px"><t t-out="company.name"/></p><p style="margin:0">Sent by <t t-out="company.env['ir.http'].sudo()._get_erp_name()"/></p></td></tr></table></td></tr></table></div>
+            </field>
+            <field name="report_template_ids" eval="[(4, ref('event.action_report_event_registration_full_page_ticket'))]"/>
+            <field name="lang">{{ object.event_id.lang or object.partner_id.lang }}</field>
+        </record>
+
+        <record id="event_reminder" model="mail.template">
+            <field name="name">Event: Reminder</field>
+            <field name="model_id" ref="event.model_event_registration"/>
+            <field name="subject">{{ object.event_id.name }}: {{ object.event_date_range }}</field>
+            <field name="email_from">{{ (object.event_id.organizer_id.email_formatted or object.event_id.company_id.email_formatted or user.email_formatted or '') }}</field>
+            <field name="email_to">{{ (object.email and '"%s" &lt;%s&gt;' % (object.name, object.email) or object.partner_id.email_formatted or '') }}</field>
+            <field name="description">Sent automatically to attendees if there is a reminder defined on the event</field>
+            <field name="body_html" type="html">
+<t t-set="date_begin" t-value="format_datetime(object.event_id.date_begin, tz='UTC', dt_format=&quot;yyyyMMdd'T'HHmmss'Z'&quot;)"/>
+<t t-set="date_end" t-value="format_datetime(object.event_id.date_end, tz='UTC', dt_format=&quot;yyyyMMdd'T'HHmmss'Z'&quot;)"/>
+<t t-set="is_online" t-value="'is_published' in object.event_id and object.event_id.is_published"/>
+<t t-set="is_sale" t-value="'sale_order_id' in object and object.sale_order_id"/>
+<t t-set="event_organizer" t-value="object.event_id.organizer_id"/>
+<t t-set="event_address" t-value="object.event_id.address_id"/>
+<t t-set="registration_ids" t-value="object.ids if not is_sale else object._get_event_registration_ids_from_order()"/>
+<t t-set="company" t-value="object.company_id or object.event_id.company_id or user.company_id"/>
+<t t-set="location" t-value="''"/>
+<t t-if="event_address">
+    <t t-if="object.event_id.address_id.street"><t t-set="location" t-value="object.event_id.address_id.street"/></t>
+    <t t-if="object.event_id.address_id.street2"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.street2)"/></t>
+    <t t-if="object.event_id.address_id.city"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.city)"/></t>
+    <t t-if="object.event_id.address_id.state_id.name"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.state_id.name)"/></t>
+    <t t-if="object.event_id.address_id.zip"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.zip)"/></t>
+    <t t-if="object.event_id.address_id.country_id.name"><t t-set="location" t-value="'%s, %s' % (location, object.event_id.address_id.country_id.name)"/></t>
+</t>
+<div style="margin:0;padding:0;background-color:#f8fafd"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px"><tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="o_email_logo"><img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (object.get_base_url(), company.id)" height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/><span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="company.env['ir.http'].sudo()._get_erp_name()"/></td><td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/></tr></table></td></tr><tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <div style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Your registration: <b style="color:#111c2d;font-weight:600" t-out="object.name or 'Guest'">Guest</b></div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d"><t t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</t> starts <t t-out="object.event_date_range or ''">today</t></h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.name or 'Guest'">Guest</b>, we are excited to remind you that the event <t t-if="is_online"><a t-att-href="object.event_id.website_url" style="color:#111c2d;font-weight:600;text-decoration:underline" t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</a></t><t t-else=""><b style="color:#111c2d;font-weight:600" t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</b></t>
+        is starting <b style="color:#111c2d;font-weight:600" t-out="object.event_date_range or ''">today</b>. We confirm your registration and hope to meet you there.
+    </p>
+    <table t-if="object.barcode" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 20px"><tr>
+        <td align="center" style="background-color:#eff4fa;border-radius:12px;padding:16px 20px">
+            <img t-attf-src="/report/barcode/QR/{{object.barcode}}?&amp;width=100&amp;height=100&amp;quiet=0" width="100" height="100" alt="QR Code" style="display:block;border:0;width:100px;height:100px"/>
+        </td>
+    </tr></table>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-attf-href="/event/{{ object.event_id.id }}/my_tickets?registration_ids={{ registration_ids }}&amp;tickets_hash={{ object.event_id._get_tickets_access_hash(registration_ids) }}&amp;responsive_html=1" target="_blank" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">View tickets</a></td></tr></table>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        Add this event to your calendar:
+        <a t-attf-href="https://www.google.com/calendar/render?action=TEMPLATE&amp;text={{ object.event_id.name }}&amp;dates={{ date_begin }}/{{ date_end }}&amp;location={{ location }}&amp;details={{ object.event_id._get_external_description_url_encoded() }}" target="new" style="color:#111c2d;text-decoration:underline">Google</a> &#183;
+        <a t-attf-href="/event/{{ slug(object.event_id) }}/ics{{ '?lang=%s' % ctx['lang'] if ctx.get('lang') else '' }}" style="color:#111c2d;text-decoration:underline">iCal/Outlook</a> &#183;
+        <a t-attf-href="https://calendar.yahoo.com/?v=60&amp;view=d&amp;type=20&amp;title={{ object.event_id.name }}&amp;in_loc={{ location }}&amp;st={{ format_datetime(object.event_id.date_begin, tz='UTC', dt_format='yyyyMMdd\'T\'HHmmss') }}&amp;et={{ format_datetime(object.event_id.date_end, tz='UTC', dt_format='yyyyMMdd\'T\'HHmmss') }}" target="new" style="color:#111c2d;text-decoration:underline">Yahoo</a>
+    </p>
+    <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Details</div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">From</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.event_id.date_begin" t-options='{"widget": "datetime", "date_only": True, "tz_name": object.event_id.date_tz, "format": "long"}'>May 4, 2021</t>
+                - <t t-out="object.event_id.date_begin" t-options='{"widget": "datetime", "time_only": True, "tz_name": object.event_id.date_tz, "hide_seconds": True, "format": "short"}'>7:00 AM</t>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">To</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-out="object.event_id.date_end" t-options='{"widget": "datetime", "date_only": True, "tz_name": object.event_id.date_tz, "format": "long"}'>May 6, 2021</t>
+                - <t t-out="object.event_id.date_end" t-options='{"widget": "datetime", "time_only": True, "tz_name": object.event_id.date_tz, "hide_seconds": True, "format": "short"}'>5:00 PM</t>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Time zone</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="object.event_id.date_tz or ''">Europe/Brussels</td>
+        </tr>
+        <tr t-if="event_address">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Where</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <t t-if="object.event_id.address_id.name"><t t-out="object.event_id.address_id.name or ''">Teksa SpA</t><br/></t>
+                <t t-if="object.event_id.address_id.street"><t t-out="object.event_id.address_id.street or ''">Puerto Madero 9710</t><br/></t>
+                <t t-if="object.event_id.address_id.street2"><t t-out="object.event_id.address_id.street2 or ''">Of A15, Santiago (RM)</t><br/></t>
+                <t t-if="object.event_id.address_id.city"><t t-out="object.event_id.address_id.city or ''">Pudahuel</t>,</t>
+                <t t-if="object.event_id.address_id.state_id.name"><t t-out="object.event_id.address_id.state_id.name or ''">C1</t>,</t>
+                <t t-if="object.event_id.address_id.zip"><t t-out="object.event_id.address_id.zip or ''">98450</t></t>
+                <t t-if="object.event_id.address_id.country_id.name"><br/><t t-out="object.event_id.address_id.country_id.name or ''">Argentina</t></t>
+            </td>
+        </tr>
+    </table>
+    <t t-if="event_address and location">
+        <a t-if="event_address.static_map_url and event_address.static_map_url_is_valid" t-attf-href="https://maps.google.com/maps?q={{ location }}" target="new" style="display:block;margin:0 0 24px">
+            <img t-att-src="event_address.static_map_url" width="536" alt="Google Maps" style="display:block;border:0;width:100%;height:auto;border-radius:12px"/>
+        </a>
+        <p t-else="" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a"><a t-attf-href="https://maps.google.com/maps?q={{ location }}" target="new" style="color:#111c2d;text-decoration:underline">See location on Google Maps</a></p>
+    </t>
+    <t t-if="event_organizer">
+        <div style="margin:0 0 6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Questions about this event? Contact the organizer</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+            <tr><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Organizer</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="event_organizer.name or ''">YourCompany</td></tr>
+            <tr t-if="event_organizer.email"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Email</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top"><a t-attf-href="mailto:{{ event_organizer.email }}" style="color:#111c2d;text-decoration:underline" t-out="event_organizer.email or ''">info@yourcompany.com</a></td></tr>
+            <tr t-if="event_organizer.phone"><td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Phone</td><td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="event_organizer.phone or ''">+1 650-123-4567</td></tr>
+        </table>
+    </t>
+    <p t-if="is_online" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Get the best mobile experience: <a href="/event" style="color:#111c2d;text-decoration:underline">install our mobile app</a>.</p>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        See you soon,<br/>
+        <t t-if="event_organizer"><t t-out="event_organizer.name or ''">YourCompany</t></t>
+        <t t-else="">The <t t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</t> Team</t>
+    </p>
+</td></tr><tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a"><p style="margin:0 0 8px">You got this because you registered for <t t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</t>.</p>
+<p t-if="'website_url' in object.event_id and object.event_id.website_url" style="margin:0 0 8px">Discover <a href="/event" style="color:#526b7a;text-decoration:underline">all our events</a>.</p>
+<p t-if="company.website" style="margin:0 0 8px"><a target="_blank" t-att-href="company.website" style="color:#526b7a;text-decoration:underline" t-out="company.website">www.example.com</a></p><p style="margin:0 0 8px"><t t-out="company.name"/></p><p style="margin:0">Sent by <t t-out="company.env['ir.http'].sudo()._get_erp_name()"/></p></td></tr></table></td></tr></table></div>
+            </field>
+            <field name="lang">{{ object.event_id.lang or object.partner_id.lang }}</field>
+        </record>
+
+    </data>
+</odoo>

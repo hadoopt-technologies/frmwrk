@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Sample stage-related template -->
+        <record id="mail_template_data_project_task" model="mail.template">
+            <field name="name">Project: Request Acknowledgment</field>
+            <field name="model_id" ref="project.model_project_task"/>
+            <field name="subject">Reception of {{ object.name }}</field>
+            <field name="use_default_to" eval="True"/>
+            <field name="description">Automatically send an email to customers when a task reaches a specific stage in a project by setting this template on that stage</field>
+            <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">We received your request</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or 'customer'">Brandon Freeman</b>, thank you for contacting us.
+        We appreciate your interest in our products and services.
+    </p>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Our team is reviewing your inquiry and will answer your email as soon as possible.
+        If you have more questions in the meantime, reply to this email: we are here to help.
+    </p>
+    <div t-if="user.signature" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="user.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div>
+        </field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <!-- Mail sent to request a rating for a task -->
+        <record id="rating_project_request_email_template" model="mail.template">
+            <field name="name">Project: Task Rating Request</field>
+            <field name="model_id" ref="project.model_project_task"/>
+            <field name="active" eval="False"/>
+            <field name="subject">{{ object.project_id.company_id.name or user.env.company.name }}: Satisfaction Survey</field>
+            <field name="email_from">{{ (object._rating_get_operator().email_formatted if object._rating_get_operator() else user.email_formatted) }}</field>
+            <field name="partner_to" >{{ object._rating_get_partner().id }}</field>
+            <field name="description">Set this template on a project stage to request feedback from your customers. Enable the "customer ratings" feature on the project</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="access_token" t-value="object._rating_get_access_token()"/>
+    <t t-set="partner" t-value="object._rating_get_partner()"/>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">How did we do?</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        <t t-if="partner.name">Hello <b style="color:#111c2d;font-weight:600" t-out="partner.name or ''">Brandon Freeman</b>, please</t><t t-else="">Hello, please</t>
+        take a moment to rate our services on the <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">Planning and budget</b> task<t t-if="object._rating_get_operator().name">
+        assigned to <b style="color:#111c2d;font-weight:600" t-out="object._rating_get_operator().name or ''">Mitchell Admin</b></t>.
+    </p>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Tell us how you feel about our services: choose one of the faces below.</p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+        <tr>
+            <td align="center" style="padding:16px 0;background-color:#eff4fa;border-radius:12px">
+                <table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
+                    <td align="center" style="padding:0 16px">
+                        <a t-attf-href="/rate/{{ access_token }}/5" t-att-class="'pe-none' if object._rating_get_operator() else ''">
+                            <img alt="Satisfied" src="/rating/static/src/img/rating_5.png" title="Satisfied" width="48" height="48" style="display:block;border:0;width:48px;height:48px"/>
+                        </a>
+                    </td>
+                    <td align="center" style="padding:0 16px">
+                        <a t-attf-href="/rate/{{ access_token }}/3" t-att-class="'pe-none' if object._rating_get_operator() else ''">
+                            <img alt="Okay" src="/rating/static/src/img/rating_3.png" title="Okay" width="48" height="48" style="display:block;border:0;width:48px;height:48px"/>
+                        </a>
+                    </td>
+                    <td align="center" style="padding:0 16px">
+                        <a t-attf-href="/rate/{{ access_token }}/1" t-att-class="'pe-none' if object._rating_get_operator() else ''">
+                            <img alt="Dissatisfied" src="/rating/static/src/img/rating_1.png" title="Dissatisfied" width="48" height="48" style="display:block;border:0;width:48px;height:48px"/>
+                        </a>
+                    </td>
+                </tr></table>
+            </td>
+        </tr>
+    </table>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">We appreciate your feedback. It helps us improve continuously.</p>
+    <p t-if="object.project_id.rating_status == 'stage'" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#526b7a">
+        This satisfaction survey has been sent because your task has been moved to the <b style="color:#111c2d;font-weight:600" t-out="object.stage_id.name or ''">In progress</b> stage.
+    </p>
+    <p t-if="object.project_id.rating_status == 'periodic'" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#526b7a">
+        This satisfaction survey is sent <b style="color:#111c2d;font-weight:600" t-out="object.project_id.rating_status_period or ''">weekly</b> as long as the task is in the <b style="color:#111c2d;font-weight:600" t-out="object.stage_id.name or ''">In progress</b> stage.
+    </p>
+</div>
+        </field>
+            <field name="lang">{{ object._rating_get_partner().lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <!-- You have been assigned email -->
+        <template id="project_message_user_assigned">
+<div>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-esc="assignee_name"/>, you have been assigned to the <t t-esc="model_description or 'document'"/> <b style="color:#111c2d;font-weight:600" t-esc="object.display_name"/>.
+    </p>
+</div>
+        </template>
+
+        <!-- You have been invited to follow the task -->
+        <template id="task_invitation_follower">
+<div>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="partner_name"/>, you have been invited to follow the task <b style="color:#111c2d;font-weight:600" t-out="object.display_name"/>.
+    </p>
+</div>
+        </template>
+    </data>
+</odoo>

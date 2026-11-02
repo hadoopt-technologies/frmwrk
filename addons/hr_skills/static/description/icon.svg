@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">
+<defs><linearGradient id="sp" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#00b6eb"/><stop offset=".45" stop-color="#3778f5"/><stop offset="1" stop-color="#824ae4"/></linearGradient><clipPath id="ca"><circle cx="42" cy="40" r="27"/></clipPath></defs>
+<path d="M28 60 L22 90 L34 84 L40 92 L46 64Z" fill="#824ae4"/><g fill="#824ae4"><circle cx="42" cy="40" r="27"/></g><g fill="#ffae1f"><path d="M68.0 46.0 L73.3 58.7 L87.0 59.8 L76.6 68.8 L79.8 82.2 L68.0 75.0 L56.2 82.2 L59.4 68.8 L49.0 59.8 L62.7 58.7Z" stroke-linejoin="round"/></g><g fill="#b58024" clip-path="url(#ca)"><path d="M68.0 46.0 L73.3 58.7 L87.0 59.8 L76.6 68.8 L79.8 82.2 L68.0 75.0 L56.2 82.2 L59.4 68.8 L49.0 59.8 L62.7 58.7Z" stroke-linejoin="round"/></g>
+<g fill="#ffffff" fill-opacity=".7"><circle cx="42" cy="40" r="11"/></g><g stroke="url(#sp)" stroke-width="3.40" stroke-linecap="round"><line x1="79.92" y1="36.09" x2="77.11" y2="27.68"/><line x1="86.04" y1="33.29" x2="87.23" y2="23.26"/><line x1="90.55" y1="36.69" x2="96.24" y2="31.59"/></g>
+</svg>

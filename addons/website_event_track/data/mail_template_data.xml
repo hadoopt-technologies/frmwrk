@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo><data noupdate="1">
+    <record id="mail_template_data_track_confirmation" model="mail.template">
+        <field name="name">Event: Track Confirmation</field>
+        <field name="model_id" ref="website_event_track.model_event_track"/>
+        <field name="subject">Confirmation of {{ object.name }}</field>
+        <field name="email_from">{{ (object.event_id.organizer_id.email_formatted or object.event_id.company_id.email_formatted or user.email_formatted or '') }}</field>
+        <field name="use_default_to" eval="True"/>
+        <field name="description">Sent to speakers whose track proposal is accepted (set the template on the right stage)</field>
+        <field name="body_html" type="html">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your talk is confirmed</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-out="object.partner_id.name or object.partner_name or ''">Brandon Freeman</b>, your proposal
+        <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">What This Event Is All About</b> has been accepted and confirmed for the event
+        <b style="color:#111c2d;font-weight:600" t-out="object.event_id.name or ''">OpenWood Collection Online Reveal</b>.
+    </p>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">You will find more details on the talk page.</p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-attf-href="/event/{{ object.event_id.id }}/track/{{ object.id }}" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">View the talk</a></td></tr></table>
+    <div t-if="user.signature" style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="user.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+</div></field>
+        <field name="lang">{{ object.partner_id.lang }}</field>
+        <field name="auto_delete" eval="True"/>
+    </record>
+</data></odoo>

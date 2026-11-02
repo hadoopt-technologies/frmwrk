@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo><data noupdate="1">
+
+    <!-- Email layout: encapsulation when sending (not used in backend display) -->
+    <template id="digest_mail_layout">
+&lt;!DOCTYPE html&gt;
+<html xmlns="http://www.w3.org/1999/xhtml">
+    <head>
+        <meta http-equiv="Content-Type" content="text/html; charset=UTF-8"/>
+        <meta name="format-detection" content="telephone=no"/>
+        <meta name="viewport" content="width=device-width, initial-scale=1"/>
+        <meta name="color-scheme" content="light"/>
+        <meta name="supported-color-schemes" content="light"/>
+        <style type="text/css">@media (max-width:480px){.o_email_card{padding:24px 20px!important}.o_email_wrap{padding:20px 8px!important}}</style>
+    </head>
+    <body style="margin:0;padding:0;background-color:#f8fafd">
+        <t t-out="body"/>
+    </body>
+</html>
+    </template>
+
+    <!-- DIGEST MAIN TEMPLATE: the SmartMy shell (head row, card, footer) with the KPI tiles inside the card -->
+    <template id="digest_mail_main">
+<t t-set="erp_name" t-value="company.env['ir.http'].sudo()._get_erp_name()"/>
+<div style="margin:0;padding:0;background-color:#f8fafd">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd">
+<tr><td align="center" class="o_email_wrap" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
+  <!-- head row: the logo, the organisation -->
+  <tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td class="o_email_logo">
+      <img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (company.get_base_url(), company.id)"
+           height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/>
+      <span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="erp_name"/>
+    </td>
+    <td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/>
+  </tr></table></td></tr>
+  <!-- the card -->
+  <tr><td class="o_email_card" style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <div t-if="formatted_date" style="margin:0 0 4px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-esc="formatted_date"/>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d;word-break:break-word" t-esc="title"/>
+    <p t-if="sub_title" style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a" t-esc="sub_title"/>
+    <table t-if="top_button_url" role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff">
+        <a t-att-href="top_button_url" target="_blank" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px" t-esc="top_button_label"/>
+    </td></tr></table>
+    <!-- tips -->
+    <t t-if="tips">
+        <div t-foreach="tips" t-as="tip" style="margin:0 0 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a" t-out="tip"/>
+    </t>
+    <!-- KPI tiles: section caption, then up to three tiles -->
+    <t t-if="kpi_data">
+        <t t-foreach="kpi_data" t-as="kpi_info">
+            <table t-if="kpi_info.get('kpi_col1') or kpi_info.get('kpi_col2') or kpi_info.get('kpi_col3')"
+                   t-att-data-field="kpi_info['kpi_name']" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+                <tr><td colspan="3" style="padding:0 0 8px">
+                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+                        <td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a" t-esc="kpi_info['kpi_fullname']"/>
+                        <td t-if="kpi_info['kpi_action']" align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.3;white-space:nowrap">
+                            <a t-att-href="'/app/action-%s' % kpi_info['kpi_action']" style="color:#111c2d;text-decoration:underline">Open report</a>
+                        </td>
+                    </tr></table>
+                </td></tr>
+                <tr>
+                    <td t-if="kpi_info.get('kpi_col1')" class="kpi_cell" width="33%" valign="top" style="padding:0">
+                        <t t-call="digest.digest_tool_kpi">
+                            <t t-set="kpi_value" t-value="kpi_info['kpi_col1']['value']"/>
+                            <t t-set="kpi_margin" t-value="kpi_info['kpi_col1'].get('margin')"/>
+                            <t t-set="kpi_subtitle" t-value="kpi_info['kpi_col1']['col_subtitle']"/>
+                        </t>
+                    </td>
+                    <td t-if="kpi_info.get('kpi_col2')" class="kpi_cell" width="33%" valign="top" style="padding:0 0 0 8px">
+                        <t t-call="digest.digest_tool_kpi">
+                            <t t-set="kpi_value" t-value="kpi_info['kpi_col2']['value']"/>
+                            <t t-set="kpi_margin" t-value="kpi_info['kpi_col2'].get('margin')"/>
+                            <t t-set="kpi_subtitle" t-value="kpi_info['kpi_col2']['col_subtitle']"/>
+                        </t>
+                    </td>
+                    <td t-if="kpi_info.get('kpi_col3')" class="kpi_cell" width="33%" valign="top" style="padding:0 0 0 8px">
+                        <t t-call="digest.digest_tool_kpi">
+                            <t t-set="kpi_value" t-value="kpi_info['kpi_col3']['value']"/>
+                            <t t-set="kpi_margin" t-value="kpi_info['kpi_col3'].get('margin')"/>
+                            <t t-set="kpi_subtitle" t-value="kpi_info['kpi_col3']['col_subtitle']"/>
+                        </t>
+                    </td>
+                </tr>
+            </table>
+        </t>
+    </t>
+    <div t-if="body" style="margin:0 0 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a"><t t-out="body"/></div>
+    <!-- preferences: shortcuts to change the digest -->
+    <div t-if="preferences" style="padding:16px 0 0;border-top:1px solid #e0e6eb">
+        <div t-foreach="preferences" t-as="preference" class="preference" style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+            <t t-out="preference"/>
+        </div>
+    </div>
+  </td></tr>
+  <!-- footer -->
+  <tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a">
+    <p t-if="object and object._name == 'digest.digest'" style="margin:0 0 8px">You got this because you are subscribed to this digest.</p>
+    <p t-else="" style="margin:0 0 8px">You got this because you are subscribed to these reports.</p>
+    <p style="margin:0 0 8px" t-esc="company.name"/>
+    <p class="o_digest_links" style="margin:0">Sent by <t t-out="erp_name"/><t t-if="unsubscribe_token">
+        &#160;&#160;·&#160;&#160;<a t-attf-href="/digest/#{object.id}/unsubscribe?token=#{unsubscribe_token}&amp;user_id=#{user.id}" target="_blank" style="color:#526b7a;text-decoration:underline">Unsubscribe</a></t><t t-elif="object and object._name == 'digest.digest'">
+        &#160;&#160;·&#160;&#160;<a t-att-href="'/app/digest.digest/%s' % object.id" target="_blank" style="color:#526b7a;text-decoration:underline">Unsubscribe</a></t>
+    </p>
+  </td></tr>
+</table>
+</td></tr></table>
+</div>
+    </template>
+
+    <!--                     DIGEST PARTS                    -->
+
+    <!-- MOBILE BANNER: the mobile app promotion is not shown any more; the template stays for inheriting modules -->
+    <template id="digest_section_mobile">
+<t/>
+    </template>
+
+
+    <!--                     DIGEST TOOLS                    -->
+
+    <!-- KPI TILE: label, value, change as a status pill (SmartMy amount box) -->
+    <template id="digest_tool_kpi">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td style="background-color:#eff4fa;border-radius:12px;padding:16px">
+        <div style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-esc="kpi_subtitle"/>
+        <div class="kpi_value" style="margin:4px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:24px;line-height:1.2;font-weight:600;color:#111c2d;word-break:break-word" t-esc="kpi_value"/>
+        <div t-if="kpi_margin" style="margin:8px 0 0">
+            <span t-if="kpi_margin &gt; 0.0" class="kpi_margin positive_kpi_margin" style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#d2f9f4;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;font-weight:600;color:#111c2d;white-space:nowrap"><span style="color:#00a78f;font-size:14px">&#9679;</span>&#160;<t t-esc="'+%.2f' % kpi_margin"/> %</span>
+            <span t-elif="kpi_margin &lt; 0.0" class="kpi_margin negative_kpi_margin" style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#ffe4ec;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:18px;font-weight:600;color:#111c2d;white-space:nowrap"><span style="color:#f0487a;font-size:14px">&#9679;</span>&#160;<t t-esc="'%.2f' % kpi_margin"/> %</span>
+        </div>
+    </td>
+</tr></table>
+    </template>
+
+</data>
+</odoo>

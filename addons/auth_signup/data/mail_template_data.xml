@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <!-- Email template for new users (standalone: carries the SmartMy shell) -->
+        <record id="set_password_email" model="mail.template">
+            <field name="name">Settings: New User Invite</field>
+            <field name="model_id" ref="base.model_res_users"/>
+            <field name="subject">{{ object.create_uid.name }} from {{ object.company_id.name }} invites you to connect</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="email_to">{{ object.email_formatted }}</field>
+            <field name="description">Sent to new user after you invited them</field>
+            <field name="body_html" type="html">
+<t t-set="company" t-value="object.company_id or user.company_id"/>
+<t t-set="erp_name" t-value="company.env['ir.http'].sudo()._get_erp_name()"/>
+<t t-set="signup_url" t-value="object.partner_id._get_signup_url()"/>
+<t t-set="website_url" t-value="object.get_base_url()"/>
+<t t-set="validity_days" t-value="int(int(object.env['ir.config_parameter'].sudo().get_param('auth_signup.signup.validity.hours',144))/24)"/>
+<div style="margin:0;padding:0;background-color:#f8fafd">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
+  <tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td class="o_email_logo">
+      <img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (company.get_base_url(), company.id)"
+           height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/>
+      <span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="erp_name"/>
+    </td>
+    <td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/>
+  </tr></table></td></tr>
+  <tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Join <t t-out="object.company_id.name or ''">YourCompany</t> on <t t-out="erp_name"/></h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        <b style="color:#111c2d;font-weight:600" t-out="object.create_uid.name or ''">Mitchell Admin</b> of <b style="color:#111c2d;font-weight:600" t-out="object.company_id.name or ''">YourCompany</b>
+        invited you, <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">Marc Demo</b>, to connect.
+        Accept the invitation to choose your password. The link works for <b style="color:#111c2d;font-weight:600"><t t-out="validity_days"/> days</b>.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff">
+        <a t-att-href="signup_url" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">Accept invitation</a>
+    </td></tr></table>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Web address</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <a t-att-href="website_url" style="color:#111c2d;text-decoration:underline" t-out="website_url or ''">http://yourcompany.example.com</a>
+            </td>
+        </tr>
+        <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#526b7a;width:42%;vertical-align:top">Sign-in email</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top">
+                <a t-attf-href="/web/login?login={{ object.email }}" target="_blank" style="color:#111c2d;text-decoration:underline" t-out="object.email or ''">mark.brown23@example.com</a>
+            </td>
+        </tr>
+    </table>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        If you don't accept within <t t-out="validity_days"/> days, the link stops working: ask <t t-out="object.create_uid.name or ''">Mitchell Admin</t> to send a new one.
+        New to <t t-out="erp_name"/>? Take the <a href="https://smartmy.ai/page/tour?utm_source=db&amp;utm_medium=auth" style="color:#111c2d;text-decoration:underline">product tour</a>.
+    </p>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#526b7a">Button not working? Paste this link into your browser:<br/>
+        <span style="font-family:'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace;font-size:13px;color:#111c2d;word-break:break-all" t-out="signup_url or ''"/>
+    </p>
+  </td></tr>
+  <tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a">
+    <p style="margin:0 0 8px">You got this because <t t-out="object.create_uid.name or ''">Mitchell Admin</t> added you as a user of <t t-out="company.name or ''">YourCompany</t>.</p>
+    <p style="margin:0 0 8px"><t t-out="company.name or ''">YourCompany</t><t t-if="company.phone"> · <t t-out="company.phone or ''">+1 650-123-4567</t></t><t t-if="company.email"> · <a t-att-href="'mailto:%s' % company.email" style="color:#526b7a;text-decoration:underline" t-out="company.email or ''">info@yourcompany.com</a></t><t t-if="company.website"> · <a t-att-href="company.website" style="color:#526b7a;text-decoration:underline" t-out="company.website or ''">http://www.example.com</a></t></p>
+    <p style="margin:0">Sent by <t t-out="erp_name"/></p>
+  </td></tr>
+</table></td></tr></table></div>
+            </field>
+            <field name="lang">{{ object.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <!-- Email template for reminder of unregistered users (sent in mail.mail_notification_light: blocks only) -->
+        <record id="mail_template_data_unregistered_users" model="mail.template">
+            <field name="name">Settings: Unregistered User Reminder</field>
+            <field name="model_id" ref="base.model_res_users"/>
+            <field name="subject">Reminder for unregistered users</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="email_to">{{ object.email_formatted }}</field>
+            <field name="description">Sent automatically to admin if new user haven't responded to the invitation</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="invited_users" t-value="ctx.get('invited_users', [])"/>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Pending invitations</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">Mitchell Admin</b>, you added these users to your database
+        but they haven't registered yet:
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <tr t-foreach="invited_users" t-as="invited_user">
+            <td style="padding:10px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;font-weight:600;color:#111c2d;vertical-align:top" t-out="invited_user or ''">demo@example.com</td>
+        </tr>
+    </table>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Follow up with them so they can access your database and start working with you. Until they register, they cannot sign in.
+        The <t t-out="object.company_id.name or ''">YourCompany</t> team
+    </p>
+</div>
+            </field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+        <!-- Email template for new users that used a signup token (standalone: carries the SmartMy shell) -->
+        <record id="mail_template_user_signup_account_created" model="mail.template">
+            <field name="name">Settings: New Portal Sign Up</field>
+            <field name="model_id" ref="base.model_res_users"/>
+            <field name="subject">Welcome to {{ object.company_id.name }}!</field>
+            <field name="email_from">{{ (object.company_id.email_formatted or user.email_formatted) }}</field>
+            <field name="email_to">{{ object.email_formatted }}</field>
+            <field name="description">Sent to portal user who registered themselves</field>
+            <field name="body_html" type="html">
+<t t-set="company" t-value="object.company_id or user.company_id"/>
+<t t-set="erp_name" t-value="company.env['ir.http'].sudo()._get_erp_name()"/>
+<div style="margin:0;padding:0;background-color:#f8fafd">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd">
+<tr><td align="center" style="padding:32px 16px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px">
+  <tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+    <td class="o_email_logo">
+      <img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (company.get_base_url(), company.id)"
+           height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/>
+      <span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="erp_name"/>
+    </td>
+    <td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/>
+  </tr></table></td></tr>
+  <tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your account is ready</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        <b style="color:#111c2d;font-weight:600" t-out="object.name or ''">Marc Demo</b>, your account has been created.
+        Your login is <b style="color:#111c2d;font-weight:600" t-out="object.email or ''">mark.brown23@example.com</b>.
+        Use the button to sign in to your account.
+    </p>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff">
+        <a t-attf-href="/web/login?auth_login={{object.email}}" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">Go to my account</a>
+    </td></tr></table>
+    <div t-if="user.signature" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">
+        <t t-out="user.signature or ''">--<br/>Mitchell Admin</t>
+    </div>
+  </td></tr>
+  <tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a">
+    <p style="margin:0 0 8px">You got this because you signed up at <t t-out="company.name or ''">YourCompany</t>.</p>
+    <p style="margin:0 0 8px"><t t-out="company.name or ''">YourCompany</t><t t-if="company.phone"> · <t t-out="company.phone or ''">+1 650-123-4567</t></t><t t-if="company.email"> · <a t-attf-href="mailto:{{company.email}}" style="color:#526b7a;text-decoration:underline" t-out="company.email or ''">info@yourcompany.com</a></t><t t-if="company.website"> · <a t-att-href="company.website" style="color:#526b7a;text-decoration:underline" t-out="company.website or ''">http://www.example.com</a></t></p>
+    <p style="margin:0">Sent by <t t-out="erp_name"/></p>
+  </td></tr>
+</table></td></tr></table></div>
+            </field>
+            <field name="lang">{{ object.lang }}</field>
+            <field name="auto_delete" eval="True"/>
+        </record>
+
+    </data>
+</odoo>

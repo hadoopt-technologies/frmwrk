@@ -1,0 +1,190 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!--
+            The email shell (SmartMy email design): a canvas, a head row with the logo and the organisation, one card
+            with the title, the button and the message, and the footer under the card. Styles are inline and the
+            colours are the light theme's values (mail apps read no CSS variables): bg #f8fafd, sf #ffffff,
+            sf2 #eff4fa, ln #e0e6eb, ink #111c2d, ink2 #526b7a, mut #7b8893, ac #00a1ff.
+        -->
+        <template id="mail_notification_layout" name="Mail: mail notification layout template">
+<html t-att-lang="lang">
+<head>
+    <meta http-equiv="Content-Type" content="text/html charset=UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <meta name="color-scheme" content="light"/>
+    <meta name="supported-color-schemes" content="light"/>
+    <style>@media (max-width:480px){.o_email_card{padding:24px 20px!important}.o_email_wrap{padding:20px 8px!important}}</style>
+</head>
+<body style="margin:0; padding:0; background-color:#f8fafd;">
+<t t-set="subtype_internal" t-value="subtype and subtype.internal"/>
+<t t-set="show_header" t-value="email_notification_force_header or (
+    email_notification_allow_header and has_button_access)"/>
+<t t-set="show_footer" t-value="email_notification_force_footer or (
+    email_notification_allow_footer and show_header and author_user and author_user._is_internal())"/>
+<t t-set="font" t-value="&quot;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;&quot;"/>
+<t t-set="accent" t-value="company.email_secondary_color or '#00a1ff'"/>
+<t t-set="erp_name" t-value="company.env['ir.http'].sudo()._get_erp_name()"/>
+<!-- HEADER -->
+<t t-call="mail.notification_preview"/>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd;">
+<tr><td align="center" class="o_email_wrap" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+    <!-- head row: the logo, the organisation -->
+    <tr><td style="padding:0 8px 20px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td class="o_email_logo">
+                <img t-if="company and not company.uses_default_logo"
+                     t-att-src="'/logo.png?company=%s' % company.id"
+                     height="30" t-att-alt="company.name" style="display:block; border:0; height:30px; width:auto;"/>
+                <span t-else="" t-attf-style="{{ font }} font-size:17px; font-weight:700; color:#111c2d;" t-out="erp_name"/>
+            </td>
+            <td align="right" t-attf-style="{{ font }} font-size:13px; line-height:1.4; color:#526b7a;" t-out="company.name"/>
+        </tr></table>
+    </td></tr>
+    <!-- the card -->
+    <tr><td class="o_email_card" style="background-color:#ffffff; border:1px solid #e0e6eb; border-radius:12px; padding:32px;">
+        <div t-if="show_header and has_button_access" itemscope="itemscope" itemtype="http://schema.org/EmailMessage">
+            <div itemprop="potentialAction" itemscope="itemscope" itemtype="http://schema.org/ViewAction">
+                <link itemprop="target" t-att-href="button_access['url']"/>
+                <link itemprop="url" t-att-href="button_access['url']"/>
+                <meta itemprop="name" t-att-content="button_access['title']"/>
+            </div>
+        </div>
+        <div t-if="show_header and (subtitles or has_button_access or not is_discussion)"
+             summary="o_mail_notification" style="padding:0 0 8px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                    <td t-if="subtitles" t-attf-style="{{ font }} padding:0 0 16px;">
+                        <t t-foreach="subtitles" t-as="subtitle">
+                            <!-- what the email is about, as a caption: the template's own title comes next -->
+                            <div t-if="subtitle_first" t-attf-style="{{ font }} font-size:13px; line-height:1.4; font-weight:600; color:#111c2d;" t-out="subtitle"/>
+                            <div t-else="" t-attf-style="{{ font }} font-size:13px; line-height:1.4; color:#526b7a;" t-out="subtitle"/>
+                        </t>
+                    </td>
+                    <td t-else="" t-attf-style="{{ font }} padding:0 0 16px;">
+                        <div t-attf-style="{{ font }} font-size:13px; line-height:1.4; font-weight:600; color:#111c2d;" t-out="record_name"/>
+                    </td>
+                </tr>
+                <tr t-if="has_button_access"><td>
+                    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;"><tr>
+                        <td align="center" t-att-bgcolor="accent" t-attf-style="border-radius:8px; background-color:{{ accent }};">
+                            <a t-att-href="button_access['url']" t-attf-style="{{ font }} display:inline-block; padding:12px 24px; font-size:15px; line-height:20px; font-weight:600; color:#ffffff; text-decoration:none; border-radius:8px;">
+                                <t t-out="button_access['title']"/>
+                            </a>
+                        </td>
+                    </tr></table>
+                </td></tr>
+            </table>
+        </div>
+        <!-- CONTENT -->
+        <div t-out="message.body" t-attf-style="{{ font }} font-size:15px; line-height:1.5; color:#526b7a;"/>
+        <table t-if="tracking_values" role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:16px 0 0; border-top:1px solid #e0e6eb;">
+            <tr t-foreach="tracking_values" t-as="tracking">
+                <td t-attf-style="{{ font }} padding:10px 0; border-bottom:1px solid #e0e6eb; font-size:14px; line-height:1.4; color:#526b7a; width:42%; vertical-align:top;" t-out="tracking[0]"/>
+                <td align="right" t-attf-style="{{ font }} padding:10px 0; border-bottom:1px solid #e0e6eb; font-size:14px; line-height:1.4; font-weight:600; color:#111c2d; vertical-align:top;">
+                    <t t-if="tracking[1]" t-out="tracking[1]"/><em t-else="">None</em> &#8594; <t t-if="tracking[2]" t-out="tracking[2]"/><em t-else="">None</em>
+                </td>
+            </tr>
+        </table>
+        <t class="o_signature">
+            <div t-if="email_add_signature and not is_html_empty(signature)" t-out="signature" t-attf-style="{{ font }} margin-top:16px; font-size:14px; line-height:1.5; color:#526b7a;"/>
+        </t>
+    </td></tr>
+    <!-- FOOTER -->
+    <tr><td t-attf-style="{{ font }} padding:20px 8px 0; font-size:13px; line-height:1.5; color:#526b7a;">
+        <p t-if="show_footer" style="margin:0 0 8px;">
+            <t t-out="company.name"/><t t-if="company.phone"> · <t t-out="company.phone"/></t>
+            <t t-if="company.email"> · <a t-att-href="'mailto:%s' % company.email" style="color:#526b7a; text-decoration:underline;" t-out="company.email"/></t>
+            <t t-if="company.website"> · <a t-att-href="company.website" style="color:#526b7a; text-decoration:underline;">Website</a></t>
+        </p>
+        <p style="margin:0;">
+            <span id="mail_unfollow" t-if="show_footer"><a href="/mail/unfollow" style="color:#526b7a; text-decoration:underline;">Unfollow</a> &amp;nbsp;·&amp;nbsp; </span>Sent by <t t-out="erp_name"/>
+        </p>
+    </td></tr>
+</table>
+</td></tr></table>
+</body></html>
+        </template>
+
+        <template id="mail_notification_light">
+<html t-att-lang="lang">
+<head>
+    <meta http-equiv="Content-Type" content="text/html charset=UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <meta name="color-scheme" content="light"/>
+    <meta name="supported-color-schemes" content="light"/>
+    <style>@media (max-width:480px){.o_email_card{padding:24px 20px!important}.o_email_wrap{padding:20px 8px!important}}</style>
+</head>
+<body style="margin:0; padding:0; background-color:#f8fafd;">
+<t t-set="subtype_internal" t-value="False"/>
+<t t-set="font" t-value="&quot;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;&quot;"/>
+<t t-set="erp_name" t-value="company.env['ir.http'].sudo()._get_erp_name()"/>
+<t t-call="mail.notification_preview"/>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd;">
+<tr><td align="center" class="o_email_wrap" style="padding:32px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px;">
+    <!-- HEADER: the logo, the organisation -->
+    <tr><td style="padding:0 8px 20px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr>
+            <td class="o_email_logo">
+                <img t-if="company and not company.uses_default_logo"
+                     t-att-src="'/logo.png?company=%s' % company.id"
+                     height="30" t-att-alt="company.name" style="display:block; border:0; height:30px; width:auto;"/>
+                <span t-else="" t-attf-style="{{ font }} font-size:17px; font-weight:700; color:#111c2d;" t-out="erp_name"/>
+            </td>
+            <td align="right" t-attf-style="{{ font }} font-size:13px; line-height:1.4; color:#526b7a;" t-out="company.name"/>
+        </tr></table>
+    </td></tr>
+    <!-- CONTENT: what it is about, then the message -->
+    <tr><td class="o_email_card" style="background-color:#ffffff; border:1px solid #e0e6eb; border-radius:12px; padding:32px;">
+        <div t-attf-style="{{ font }} font-size:13px; line-height:1.4; color:#526b7a;">Your <t t-out="model_description or 'document'"/></div>
+        <div t-attf-style="{{ font }} margin:2px 0 20px; font-size:15px; line-height:1.4; font-weight:600; color:#111c2d;">
+            <a t-if="has_button_access" t-att-href="button_access['url']" style="color:#111c2d; text-decoration:none;"
+               t-out="message.record_name and message.record_name.replace('/','-') or ''"/>
+            <t t-else="" t-out="message.record_name and message.record_name.replace('/','-') or ''"/>
+        </div>
+        <div t-attf-style="{{ font }} font-size:15px; line-height:1.5; color:#526b7a;"><t t-out="message.body"/></div>
+    </td></tr>
+    <!-- FOOTER -->
+    <tr><td t-attf-style="{{ font }} padding:20px 8px 0; font-size:13px; line-height:1.5; color:#526b7a;">
+        <p style="margin:0 0 8px;">
+            <t t-out="company.name"/><t t-if="company.phone"> · <t t-out="company.phone"/></t>
+            <t t-if="company.email"> · <a t-att-href="'mailto:%s' % company.email" style="color:#526b7a; text-decoration:underline;" t-out="company.email"/></t>
+            <t t-if="company.website"> · <a t-att-href="company.website" style="color:#526b7a; text-decoration:underline;">Website</a></t>
+        </p>
+        <p style="margin:0;">
+            <span id="mail_unfollow"><a href="/mail/unfollow" style="color:#526b7a; text-decoration:underline;">Unfollow</a> &amp;nbsp;·&amp;nbsp; </span>Sent by <t t-out="erp_name"/>
+        </p>
+    </td></tr>
+</table>
+</td></tr></table>
+</body>
+</html>
+        </template>
+
+        <template id="notification_preview">
+<div style="display: none; max-height: 0px; overflow: hidden; color:#f8fafd; font-size:0px; line-height:0px">
+    <t t-if="tracking_values">
+        <t t-out="tracking_values[0][0]"/>: <t t-out="tracking_values[0][1]"/> &#8594; <t t-out="tracking_values[0][2]"/>
+        <t t-if="len(tracking_values) > 1"> |...</t>
+        <t t-if="message.preview"> | </t>
+    </t>
+    <t t-if="subtype_internal">Internal communication: </t><t t-out="message.preview"/>
+    <!--Trailing whitespace to push back email content so that it doesn't appear in preview. Specific characters to use may change over time -->
+    <t t-out="'&#847; &#8203; ' * 140"/>
+</div>
+        </template>
+
+        <template id="mail_notification_layout_with_responsible_signature"
+                  name="Mail: mail notification layout with responsible signature (user_id of the record)"
+                  inherit_id="mail.mail_notification_layout" primary="True">
+            <xpath expr="//t[hasclass('o_signature')]" position="replace">
+                <t class="o_signature">
+                    <div t-if="email_add_signature and 'user_id' in record and record.user_id and not record.env.user._is_superuser() and not is_html_empty(record.user_id.sudo().signature)"
+                         t-out="record.user_id.sudo().signature" t-attf-style="{{ font }} margin-top:16px; font-size:14px; line-height:1.5; color:#526b7a;"/>
+                </t>
+            </xpath>
+        </template>
+    </data>
+</odoo>

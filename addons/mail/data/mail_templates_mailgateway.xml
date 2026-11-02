@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data>
+        <!-- Bounce replies are sent as they are (no notification layout, often without company context):
+             SmartMy blocks only -->
+        <template id="message_notification_limit_email">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your message was not delivered</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        The message below could not be accepted by the address <b style="color:#111c2d;font-weight:600" t-esc="email"/> because you have
+        contacted it too many times in the last few minutes.
+    </p>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">Please try again later.</p>
+</div>
+        </template>
+
+        <template id="mail_bounce_catchall">
+<div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your message was not delivered</h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello <b style="color:#111c2d;font-weight:600" t-esc="message['email_from']"/>, the email sent to
+        <b style="color:#111c2d;font-weight:600" t-esc="message['to']"/> cannot be processed. This address is used to collect replies
+        and should not be used to directly contact <b style="color:#111c2d;font-weight:600" t-esc="res_company.name"/>.
+    </p>
+    <p style="margin:0 0 20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Please contact us instead using <a t-att-href="'mailto:%s' % res_company.email" style="color:#111c2d;text-decoration:underline"><t t-esc="res_company.email"/></a>.
+        The <t t-esc="res_company.name"/> team
+    </p>
+</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0"><tr>
+    <td style="background-color:#eff4fa;border-radius:12px;padding:16px 20px">
+        <div style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a">Your message</div>
+        <blockquote style="margin:6px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111c2d"><t t-esc="message['body']"/></blockquote>
+    </td>
+</tr></table>
+        </template>
+
+        <!-- Mail bounce alias mail template -->
+        <template id="mail_bounce_alias_security">
+<div style="margin:0 0 20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a"><t t-out="body"/></div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0"><tr>
+    <td style="background-color:#eff4fa;border-radius:12px;padding:16px 20px">
+        <div style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a">Your message</div>
+        <blockquote style="margin:6px 0 0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111c2d"><t t-out="message['body']"/></blockquote>
+    </td>
+</tr></table>
+        </template>
+
+        <template id="mail_attachment_links" name="Attachment links">
+<div style="max-width:600px;width:100%;margin:16px 0 0;padding:12px 0 0;border-top:1px solid #e0e6eb">
+    <div t-foreach="attachments" t-as="attachment" style="margin:0 0 4px">
+        <a t-attf-href="{{attachment.get_base_url()}}/web/content/{{attachment.id}}?download=1&amp;access_token={{attachment.access_token}}"
+           style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#111c2d;text-decoration:underline">
+            <t t-out="attachment.name"/>
+        </a>
+    </div>
+</div>
+        </template>
+    </data>
+</odoo>

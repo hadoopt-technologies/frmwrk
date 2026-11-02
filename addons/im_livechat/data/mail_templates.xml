@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <template id="livechat_email_template">
+<div style="margin:0;padding:0;background-color:#f8fafd"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f8fafd"><tr><td align="center" style="padding:32px 16px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px"><tr><td style="padding:0 8px 20px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td class="o_email_logo"><img t-if="not company.uses_default_logo" t-att-src="'%s/logo.png?company=%s' % (company.get_base_url(), company.id)" height="30" t-att-alt="company.name" style="display:block;border:0;height:30px;width:auto"/><span t-else="" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:17px;font-weight:700;color:#111c2d" t-out="company.env['ir.http'].sudo()._get_erp_name()"/></td><td align="right" style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a" t-out="company.name"/></tr></table></td></tr><tr><td style="background-color:#ffffff;border:1px solid #e0e6eb;border-radius:12px;padding:32px">
+    <div style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Live chat conversation</div>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">Your conversation with <t t-esc="channel.livechat_operator_id.sudo().user_livechat_username or channel.livechat_operator_id.sudo().name"/></h1>
+    <p style="margin:0 0 16px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">
+        Hello, here's a copy of your conversation with
+        <!-- sudo: res.users - visitor can access the name of the operator -->
+        <b style="color:#111c2d;font-weight:600" t-esc="channel.livechat_operator_id.sudo().user_livechat_username or channel.livechat_operator_id.sudo().name"/>, on
+        <b style="color:#111c2d;font-weight:600" t-field="channel.create_date"/>.
+    </p>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px;border-top:1px solid #e0e6eb">
+        <t t-foreach="channel.message_ids.sorted(key=lambda m: m.date)" t-as="message">
+            <!-- sudo: res.partner - visitor can access authors of the messages sent on their channel -->
+            <t t-set="author_name"><t t-if="message.author_id" t-esc="message.author_id.sudo().user_livechat_username or message.author_id.sudo().name"></t><t t-else="">You</t></t>
+            <tr>
+                <td width="52" valign="top" style="padding:12px 12px 12px 0;border-bottom:1px solid #e0e6eb">
+                    <t t-if="message.author_avatar">
+                        <img t-attf-alt="{{author_name}}" width="40" height="40" style="display:block;border:0;width:40px;height:40px;border-radius:50%;object-fit:cover" t-attf-src="data:image/png;base64,{{message.author_avatar}}"/>
+                    </t>
+                    <t t-else="">
+                        <img t-attf-alt="{{author_name}}" width="40" height="40" style="display:block;border:0;width:40px;height:40px;border-radius:50%;object-fit:cover" src="/mail/static/src/img/smiley/avatar.jpg"/>
+                    </t>
+                </td>
+                <td valign="top" style="padding:12px 0;border-bottom:1px solid #e0e6eb">
+                    <div style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.4;color:#526b7a"><b style="color:#111c2d;font-weight:600" t-esc="author_name"/> · <span t-field="message.date"/></div>
+                    <div style="margin-top:6px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111c2d"><span t-field="message.body"/></div>
+                </td>
+            </tr>
+        </t>
+    </table>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Best regards,<br/><span t-field="company.name"/></p>
+</td></tr><tr><td style="font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;padding:20px 8px 0;font-size:13px;line-height:1.5;color:#526b7a"><p style="margin:0 0 8px">You got this because you asked for a copy of your live chat conversation.</p>
+<p style="margin:0 0 8px"><t t-esc="company.phone"/><t t-if="company.email"><t t-if="company.phone"> · </t><a t-att-href="'mailto:%s' % company.email" style="color:#526b7a;text-decoration:underline"><t t-esc="company.email"/></a></t><t t-if="company.website"> · <a t-att-href="'%s' % company.website" style="color:#526b7a;text-decoration:underline"><t t-esc="company.website"/></a></t></p><p style="margin:0 0 8px"><t t-out="company.name"/></p><p style="margin:0">Sent by <t t-out="company.env['ir.http'].sudo()._get_erp_name()"/></p></td></tr></table></td></tr></table></div>
+        </template>
+    </data>
+</odoo>

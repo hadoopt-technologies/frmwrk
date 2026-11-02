@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<odoo>
+    <data noupdate="1">
+        <record id="mail_template_sale_cart_recovery" model="mail.template">
+            <field name="name">Ecommerce: Cart Recovery</field>
+            <field name="model_id" ref="sale.model_sale_order"/>
+            <field name="subject">You left items in your cart!</field>
+            <field name="email_from">{{ (object.user_id.email_formatted or object.company_id.email_formatted or user.email_formatted or '') }}</field>
+            <field name="partner_to">{{ object.partner_id.id }}</field>
+            <field name="description">If the setting is set, sent to authenticated visitors who abandoned their cart</field>
+            <field name="body_html" type="html">
+<div>
+    <t t-set="company" t-value="object.company_id or object.user_id.company_id or user.company_id"/>
+    <h1 style="margin:0 0 8px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;font-weight:600;color:#111c2d">There is something in your cart</h1>
+    <p style="margin:0 0 20px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.5;color:#526b7a">Would you like to complete your purchase?</p>
+    <t t-if="object.order_line">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px">
+            <tr><td colspan="2" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Item</td><td align="right" style="padding:0 0 8px;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#526b7a">Qty</td></tr>
+            <tr t-foreach="object.website_order_line" t-as="line">
+                <td width="64" style="padding:12px 12px 12px 0;border-bottom:1px solid #e0e6eb;vertical-align:top">
+                    <img t-attf-src="/web/image/product.product/{{ line.product_id.id }}/image_128" width="56" height="56" t-att-alt="line.product_id.display_name" style="display:block;border:0;width:56px;height:56px;object-fit:contain;border-radius:8px"/>
+                </td>
+                <td style="padding:12px 8px 12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.4;color:#111c2d"><b style="font-weight:600" t-out="line.product_id.display_name or ''">[FURN_7800] Desk Combination</b><br/><span style="font-size:13px;color:#526b7a" t-out="line.name or ''">[FURN_7800] Desk Combination Desk combination, black-brown: chair + desk + drawer.</span></td>
+                <td align="right" style="padding:12px 0;border-bottom:1px solid #e0e6eb;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#111c2d;vertical-align:top;white-space:nowrap">
+                    <t t-out="int(line.product_uom_qty) or ''">10000</t> <t t-out="line.product_uom.name or ''">Units</t>
+                </td>
+            </tr>
+        </table>
+    </t>
+    <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 24px"><tr><td align="center" bgcolor="#00a1ff" style="border-radius:8px;background-color:#00a1ff"><a t-attf-href="{{ object.get_base_url() }}/shop/cart?access_token={{ object.access_token }}" target="_blank" style="display:inline-block;padding:12px 24px;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:20px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:8px">Resume order</a></td></tr></table>
+    <p style="margin:0;font-family:Inter,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.5;color:#526b7a">Thank you for shopping with <b style="color:#111c2d;font-weight:600" t-out="company.name or ''">My Company (San Francisco)</b>.</p>
+</div>
+            </field>
+            <field name="lang">{{ object.partner_id.lang }}</field>
+            <field name="auto_delete" eval="False"/>
+        </record>
+    </data>
+</odoo>
