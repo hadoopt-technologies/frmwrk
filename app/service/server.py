@@ -527,7 +527,13 @@ class ThreadedServer(CommonServer):
 
                 registries = app.modules.registry.Registry.registries
                 _logger.debug('cron%d polling for jobs', number)
-                for db_name, registry in registries.d.items():
+                # a copy taken under the cache's lock: a request reading a registry reorders the cache, and a
+                # registry reloaded after a module install replaces its entry; iterating the live dict then raised
+                # "OrderedDict mutated during iteration" and the cron thread died for good (SmartMy 2026-11-05: a
+                # server with two databases stopped every scheduled job after an install)
+                with registries._lock:
+                    current = list(registries.d.items())
+                for db_name, registry in current:
                     if registry.ready:
                         thread = threading.current_thread()
                         thread.start_time = time.time()
@@ -537,11 +543,16 @@ class ThreadedServer(CommonServer):
                             _logger.warning('cron%d encountered an Exception:', number, exc_info=True)
                         thread.start_time = None
         while True:
-            conn = app.sql_db.db_connect('postgres')
-            with contextlib.closing(conn.cursor()) as cr:
-                _run_cron(cr)
-                cr._cnx.close()
-            _logger.info('cron%d max age (%ss) reached, releasing connection.', number, config['limit_time_worker_cron'])
+            try:
+                conn = app.sql_db.db_connect('postgres')
+                with contextlib.closing(conn.cursor()) as cr:
+                    _run_cron(cr)
+                    cr._cnx.close()
+                _logger.info('cron%d max age (%ss) reached, releasing connection.', number, config['limit_time_worker_cron'])
+            except Exception:
+                # never let the cron thread die: log, wait, start again (SmartMy 2026-11-05)
+                _logger.exception('cron%d stopped on an error; starting again', number)
+                time.sleep(SLEEP_INTERVAL)
 
     def cron_spawn(self):
         """ Start the above runner function in a daemon thread.
