@@ -2089,6 +2089,17 @@ class Request:
             self.registry, cr_readwrite = self._open_registry()
             threading.current_thread().dbname = self.registry.db_name
             self.env = app.api.Environment(cr_readwrite, self.session.uid, self.session.context)
+            # the session's language comes from the browser (Accept-Language) before the database is known: one this
+            # database does not have (en-IN on an en_US database) made every page 400 "Invalid language code"
+            # (owner 2026-11-04). The closest installed one instead: the same language, else English.
+            lang = self.session.context.get('lang')
+            if lang and lang != DEFAULT_LANG:
+                installed = [code for code, _name in self.env['res.lang'].get_installed()]
+                if lang not in installed:
+                    same = [code for code in installed if code.split('_')[0] == lang.split('_')[0]]
+                    self.session.context['lang'] = (DEFAULT_LANG if DEFAULT_LANG in same else same[0]) if same else (
+                        DEFAULT_LANG if DEFAULT_LANG in installed or not installed else installed[0])
+                    self.env = app.api.Environment(cr_readwrite, self.session.uid, self.session.context)
             try:
                 rule, args = self.registry['ir.http']._match(self.httprequest.path)
             except NotFound as not_found_exc:
