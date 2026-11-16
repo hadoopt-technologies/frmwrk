@@ -171,6 +171,23 @@ def check_identity(fn):
     wrapped.__has_check_identity = True
     return wrapped
 
+# Old time zone names that browsers still report (many in India send Asia/Calcutta) mapped to their current names.
+# Servers without tzdata-legacy make PostgreSQL reject the old names, which breaks every date-grouped view of the
+# user, so the current name is what gets stored.
+LEGACY_TZ_NAMES = {
+    'Asia/Calcutta': 'Asia/Kolkata', 'Asia/Katmandu': 'Asia/Kathmandu', 'Asia/Dacca': 'Asia/Dhaka',
+    'Asia/Rangoon': 'Asia/Yangon', 'Asia/Saigon': 'Asia/Ho_Chi_Minh', 'Asia/Thimbu': 'Asia/Thimphu',
+    'Asia/Ulan_Bator': 'Asia/Ulaanbaatar', 'Asia/Macao': 'Asia/Macau', 'Asia/Ujung_Pandang': 'Asia/Makassar',
+    'Asia/Chongqing': 'Asia/Shanghai', 'Asia/Chungking': 'Asia/Shanghai', 'Asia/Harbin': 'Asia/Shanghai',
+    'Asia/Tel_Aviv': 'Asia/Jerusalem', 'Asia/Istanbul': 'Europe/Istanbul', 'Asia/Ashkhabad': 'Asia/Ashgabat',
+    'Europe/Kiev': 'Europe/Kyiv', 'Europe/Uzhgorod': 'Europe/Kyiv', 'Europe/Zaporozhye': 'Europe/Kyiv',
+    'Atlantic/Faeroe': 'Atlantic/Faroe', 'America/Buenos_Aires': 'America/Argentina/Buenos_Aires',
+    'America/Indianapolis': 'America/Indiana/Indianapolis', 'America/Louisville': 'America/Kentucky/Louisville',
+    'America/Godthab': 'America/Nuuk', 'Pacific/Truk': 'Pacific/Chuuk', 'Pacific/Ponape': 'Pacific/Pohnpei',
+    'Pacific/Enderbury': 'Pacific/Kanton', 'Africa/Asmera': 'Africa/Asmara', 'Australia/Canberra': 'Australia/Sydney',
+}
+
+
 #----------------------------------------------------------
 # Basic res.groups and res.users
 #----------------------------------------------------------
@@ -937,6 +954,7 @@ class Users(models.Model):
                     user = user.with_user(user)
                     auth_info = user._check_credentials(credential, user_agent_env)
                     tz = request.cookies.get('tz') if request else None
+                    tz = LEGACY_TZ_NAMES.get(tz, tz)
                     if tz in pytz.all_timezones and (not user.tz or not user.login_date):
                         # first login or missing tz -> set tz to browser tz
                         user.tz = tz
