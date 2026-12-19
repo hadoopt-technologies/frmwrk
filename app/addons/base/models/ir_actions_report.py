@@ -11,6 +11,7 @@ from app.service import security
 from app.tools.safe_eval import safe_eval, time
 from app.tools.misc import find_in_path
 from app.tools.lru import LRU
+from app.tools import pdf_resources
 from app.tools import check_barcode_encoding, config, frozendict, is_html_empty, parse_version, split_every
 from app.http import request, root
 from app.tools.pdf import PdfFileWriter, PdfFileReader, PdfReadError
@@ -522,6 +523,21 @@ class IrActionsReport(models.Model):
         :return: Content of the pdf as bytes
         :rtype: bytes
         '''
+        with ExitStack() as stack:
+            local_url = None
+            if request and request.db and not self.env['ir.config_parameter'].sudo().get_param('report.url'):
+                # this process answers its own PDF: no other worker is waited for (see pdf_resources)
+                local_url = stack.enter_context(pdf_resources.serve(root, request.httprequest.environ))
+                base_url = self._get_report_url()
+                bodies = [pdf_resources.to_local(body, base_url, local_url) for body in bodies]
+                header = header and pdf_resources.to_local(header, base_url, local_url)
+                footer = footer and pdf_resources.to_local(footer, base_url, local_url)
+            return self._print_wkhtmltopdf(
+                bodies, report_ref, header, footer, landscape, specific_paperformat_args, set_viewport_size, local_url)
+
+    def _print_wkhtmltopdf(self, bodies, report_ref, header, footer, landscape, specific_paperformat_args,
+                           set_viewport_size, local_url=None):
+        """Run wkhtmltopdf (see _run_wkhtmltopdf); ``local_url``: where this process answers what the pages load."""
         paperformat_id = self._get_report(report_ref).get_paperformat() if report_ref else self.get_paperformat()
 
         # Build the base command args for wkhtmltopdf bin
@@ -530,6 +546,10 @@ class IrActionsReport(models.Model):
             landscape,
             specific_paperformat_args=specific_paperformat_args,
             set_viewport_size=set_viewport_size)
+        if '--javascript-delay' in command_args and not self.env['ir.config_parameter'].sudo().get_param('report.print_delay') \
+                and not any('<script' in body for body in bodies):
+            # the wait is for the scripts of the pages (twice: pages, then headers); the header's own one runs as it loads
+            command_args[command_args.index('--javascript-delay') + 1] = '10'
 
         files_command_args = []
         temporary_files = []
@@ -551,6 +571,8 @@ class IrActionsReport(models.Model):
             base_url = self._get_report_url()
             domain = urlparse(base_url).hostname
             cookie = f'session_id={temp_session.sid}; HttpOnly; domain={domain}; path=/;'
+            if local_url:
+                cookie += f'\nsession_id={temp_session.sid}; HttpOnly; domain={pdf_resources.host_of(local_url)}; path=/;'
             cookie_jar_file_fd, cookie_jar_file_path = tempfile.mkstemp(suffix='.txt', prefix='report.cookie_jar.tmp.')
             temporary_files.append(cookie_jar_file_path)
             with closing(os.fdopen(cookie_jar_file_fd, 'wb')) as cookie_jar_file:
