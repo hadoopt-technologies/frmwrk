@@ -76,10 +76,10 @@ def memory_info(process):
     return pmem.vms
 
 
-def set_limit_memory_hard():
+def set_limit_memory_hard(limit=None):
     if platform.system() != 'Linux':
         return
-    limit_memory_hard = config['limit_memory_hard']
+    limit_memory_hard = limit or config['limit_memory_hard']
     if app.evented and config['limit_memory_hard_gevent']:
         limit_memory_hard = config['limit_memory_hard_gevent']
     if limit_memory_hard:
@@ -1130,17 +1130,21 @@ class Worker(object):
             self.alive = False
         # Reset the worker if it consumes too much memory (e.g. caused by a memory leak).
         memory = memory_info(psutil.Process(os.getpid()))
-        if config['limit_memory_soft'] and memory > config['limit_memory_soft']:
+        limit_memory_soft, limit_memory_hard = self.memory_limits()
+        if limit_memory_soft and memory > limit_memory_soft:
             _logger.info('Worker (%d) virtual memory limit (%s) reached.', self.pid, memory)
             self.alive = False      # Commit suicide after the request.
 
-        set_limit_memory_hard()
+        set_limit_memory_hard(limit_memory_hard)
 
         # update RLIMIT_CPU so limit_time_cpu applies per unit of work
         r = resource.getrusage(resource.RUSAGE_SELF)
         cpu_time = r.ru_utime + r.ru_stime
         soft, hard = resource.getrlimit(resource.RLIMIT_CPU)
         resource.setrlimit(resource.RLIMIT_CPU, (int(cpu_time + config['limit_time_cpu']), hard))
+
+    def memory_limits(self):
+        return config['limit_memory_soft'], config['limit_memory_hard']
 
     def process_work(self):
         pass
@@ -1257,7 +1261,8 @@ class WorkerCron(Worker):
         # process_work() below process a single database per call.
         # The variable db_index is keeping track of the next database to
         # process.
-        self.db_index = 0
+        # Anywhere: workers that all start with the first database leave the last ones waiting.
+        self.db_index = random.randrange(10 ** 6)
         self.watchdog_timeout = multi.cron_timeout  # Use a distinct value for CRON Worker
 
     def sleep(self):
@@ -1275,6 +1280,14 @@ class WorkerCron(Worker):
             except select.error as e:
                 if e.args[0] != errno.EINTR:
                     raise
+
+    def memory_limits(self):
+        """limit_memory_soft_cron in the configuration, else twice the limit of the other workers. A cron worker visits
+        every database of the server: with many of them it reached the common limit within minutes, started again
+        with none loaded, and spent more time loading databases than running their jobs."""
+        soft, hard = super().memory_limits()
+        cron = int(config.get('limit_memory_soft_cron') or 2 * (soft or 0))
+        return cron, max(hard, cron + cron // 4) if hard and cron else hard
 
     def check_limits(self):
         super().check_limits()

@@ -38,6 +38,9 @@ SLOW_JOB = 10
 # A job that says it has records left is started again at once, up to MAX_BATCH_PER_CRON_JOB times, but not after this
 # many seconds: then the jobs of the other databases come first and it goes on in its next turn.
 JOB_TURN = 10
+# A job that holds one of the slots keeps no quick job waiting: it may go on for longer, as every visit of a worker to a
+# database comes only after its round through all the others.
+SLOW_JOB_TURN = 60
 
 
 def _slow_job_dir():
@@ -56,7 +59,7 @@ def _slow_job_slots():
 
 @contextlib.contextmanager
 def _slow_job_slot(db_name, job_id):
-    """True: the job may run now (a quick job always may)."""
+    """0: not now; 1: a quick job, may run; 2: a slow job, runs in one of the slots."""
     slots = _slow_job_slots()
     held, free = None, True
     if slots and slots < config['max_cron_threads']:
@@ -78,7 +81,7 @@ def _slow_job_slot(db_name, job_id):
             _logger.warning("slow job slots not available, job %s runs as any other", job_id, exc_info=True)
             free = True
     try:
-        yield free
+        yield 2 if held else int(free)
     finally:
         if held:
             held.close()
@@ -221,6 +224,7 @@ class ir_cron(models.Model):
                         # take into account overridings of _process_job() on that database
                         registry = Registry(db_name).check_signaling()
                         started = time.monotonic()
+                        job['in_slot'] = free == 2
                         registry[cls._name]._process_job(db, cron_cr, job)
                         _remember_slow_job(db_name, job_id, time.monotonic() - started)
                         _logger.debug("job %s updated and released", job_id)
@@ -473,7 +477,8 @@ class ir_cron(models.Model):
 
         - the server action returned and notified that there are
           remaining records to process, but this cron worker ran this
-          server action 10 times, or for JOB_TURN seconds, already:
+          server action 10 times, or for JOB_TURN seconds (SLOW_JOB_TURN
+          and as often as needed in a slot of the slow jobs), already:
           ``'partially done'``;
 
         - the server action was able to commit and notify some work done,
@@ -493,7 +498,10 @@ class ir_cron(models.Model):
 
             status = None
             started = time.monotonic()
-            for i in range(MAX_BATCH_PER_CRON_JOB):
+            turn, batches = JOB_TURN, MAX_BATCH_PER_CRON_JOB
+            if job.get('in_slot'):
+                turn, batches = SLOW_JOB_TURN, MAX_BATCH_PER_CRON_JOB * SLOW_JOB_TURN // JOB_TURN
+            for i in range(batches):
                 cron, progress = cron._add_progress(timed_out_counter=timed_out_counter)
                 job_cr.commit()
 
@@ -526,7 +534,7 @@ class ir_cron(models.Model):
                              job['cron_name'], job['id'], progress.done, progress.remaining)
                 if status in (CompletionStatus.FULLY_DONE, CompletionStatus.FAILED):
                     break
-                if time.monotonic() - started >= JOB_TURN:
+                if time.monotonic() - started >= turn:
                     break
 
         return status
