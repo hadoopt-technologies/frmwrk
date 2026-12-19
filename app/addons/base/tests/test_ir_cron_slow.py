@@ -1,7 +1,8 @@
 import tempfile
+from unittest.mock import patch
 
 from app.addons.base.models import ir_cron
-from app.tests.common import BaseCase, tagged
+from app.tests.common import BaseCase, TransactionCase, tagged
 from app.tools import config
 
 
@@ -45,3 +46,32 @@ class TestSlowJobs(BaseCase):
         ir_cron._remember_slow_job('db1', 7, 60)
         with ir_cron._slow_job_slot('db1', 7) as free:
             self.assertTrue(free)
+
+
+@tagged('-at_install', 'post_install')
+class TestJobTurn(TransactionCase):
+    """A job with records left gives its worker back after JOB_TURN seconds."""
+
+    def _turns(self, seconds):
+        cron = self.env['ir.cron'].create({
+            'name': 'Long job', 'model_id': self.env['ir.model']._get_id('res.partner'), 'state': 'code', 'code': '',
+            'interval_number': 1, 'interval_type': 'days'})
+        self.env.flush_all()
+        job = {'id': cron.id, 'user_id': self.env.uid, 'lastcall': False, 'cron_name': cron.cron_name,
+               'ir_actions_server_id': cron.ir_actions_server_id.id, 'timed_out_counter': 0, 'active': True}
+        runs = []
+
+        def callback(record, _name, _action):
+            runs.append(1)
+            record._notify_progress(done=1, remaining=5)
+
+        self.registry.enter_test_mode(self.env.cr)
+        self.addCleanup(self.registry.leave_test_mode)
+        with patch.object(self.registry['ir.cron'], '_callback', callback), patch.object(ir_cron, 'JOB_TURN', seconds):
+            return self.registry['ir.cron']._run_job(job), len(runs)
+
+    def test_until_the_turn_is_over(self):
+        self.assertEqual(self._turns(0), (ir_cron.CompletionStatus.PARTIALLY_DONE, 1))
+
+    def test_quick_batches_go_on(self):
+        self.assertEqual(self._turns(60), (ir_cron.CompletionStatus.PARTIALLY_DONE, ir_cron.MAX_BATCH_PER_CRON_JOB))

@@ -35,6 +35,9 @@ ODOO_NOTIFY_FUNCTION = os.getenv('ODOO_NOTIFY_FUNCTION', 'pg_notify')
 # runs only while it holds one of a few slots, fewer than there are workers: whatever the slow jobs of some databases
 # do, workers stay free for the quick jobs of all the others.
 SLOW_JOB = 10
+# A job that says it has records left is started again at once, up to MAX_BATCH_PER_CRON_JOB times, but not after this
+# many seconds: then the jobs of the other databases come first and it goes on in its next turn.
+JOB_TURN = 10
 
 
 def _slow_job_dir():
@@ -450,8 +453,8 @@ class ir_cron(models.Model):
             ir_cron._reschedule_later(job)
         elif status == CompletionStatus.PARTIALLY_DONE:
             ir_cron._reschedule_asap(job)
-            if os.getenv('ODOO_NOTIFY_CRON_CHANGES'):
-                cron_cr.postcommit.add(ir_cron._notifydb)  # See: `_notifydb`
+            # wake the workers: the next turn follows the other databases' jobs, not a minute's sleep
+            cron_cr.postcommit.add(ir_cron._notifydb)
         else:
             raise RuntimeError("unreachable")
 
@@ -470,7 +473,8 @@ class ir_cron(models.Model):
 
         - the server action returned and notified that there are
           remaining records to process, but this cron worker ran this
-          server action 10 times already: ``'partially done'``;
+          server action 10 times, or for JOB_TURN seconds, already:
+          ``'partially done'``;
 
         - the server action was able to commit and notify some work done,
           but later crashed due to an exception: ``'partially done'``;
@@ -488,6 +492,7 @@ class ir_cron(models.Model):
             cron = env[cls._name].browse(job['id'])
 
             status = None
+            started = time.monotonic()
             for i in range(MAX_BATCH_PER_CRON_JOB):
                 cron, progress = cron._add_progress(timed_out_counter=timed_out_counter)
                 job_cr.commit()
@@ -520,6 +525,8 @@ class ir_cron(models.Model):
                 _logger.info('Job %r (%s) processed %s records, %s records remaining',
                              job['cron_name'], job['id'], progress.done, progress.remaining)
                 if status in (CompletionStatus.FULLY_DONE, CompletionStatus.FAILED):
+                    break
+                if time.monotonic() - started >= JOB_TURN:
                     break
 
         return status
