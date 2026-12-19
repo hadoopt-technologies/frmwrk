@@ -441,7 +441,7 @@ class ThreadedServer(CommonServer):
         elif hasattr(signal, 'SIGXCPU') and sig == signal.SIGXCPU:
             sys.stderr.write("CPU time limit exceeded! Shutting down immediately\n")
             sys.stderr.flush()
-            os._exit(0)
+            os._exit(1)     # killed half-way: whoever started this process must not take it for done
         elif sig == signal.SIGHUP:
             if self.quit_signals_received:
                 # A shutdown or phoenix restart is already pending. One file
