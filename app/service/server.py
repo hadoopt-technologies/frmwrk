@@ -1132,13 +1132,15 @@ class Worker(object):
             _logger.info("Worker (%s) Parent changed", self.pid)
             self.alive = False
         # check for lifetime
-        if self.request_count >= self.request_max:
+        if self.request_count >= self.request_max and self.may_leave():
             _logger.info("Worker (%d) max request (%s) reached.", self.pid, self.request_count)
             self.alive = False
         # Reset the worker if it consumes too much memory (e.g. caused by a memory leak).
         memory = memory_info(psutil.Process(os.getpid()))
         limit_memory_soft, limit_memory_hard = self.memory_limits()
-        if limit_memory_soft and memory > limit_memory_soft:
+        if limit_memory_soft and memory > limit_memory_soft and (
+                # no waiting for the others when the hard limit comes near: there requests fail
+                memory > (limit_memory_soft + max(limit_memory_hard or 0, limit_memory_soft)) / 2 or self.may_leave()):
             _logger.info('Worker (%d) virtual memory limit (%s) reached.', self.pid, memory)
             self.alive = False      # Commit suicide after the request.
 
@@ -1152,6 +1154,10 @@ class Worker(object):
 
     def memory_limits(self):
         return config['limit_memory_soft'], config['limit_memory_hard']
+
+    def may_leave(self):
+        """Whether the worker may start again now (a limit is reached)."""
+        return True
 
     def process_work(self):
         pass
@@ -1231,13 +1237,60 @@ class WorkerHTTP(Worker):
         # its place among the workers, if there is one: more were added by a signal than there are places
         self.place = None
         self.not_warm = {}
+        self.served = {}        # {database: when somebody asked for it last}
         if multi.homes:
             taken = {worker.place for worker in multi.workers_http.values()}
             self.place = next((place for place in range(multi.homes.size) if place not in taken), None)
 
+    def may_leave(self):
+        return not self.alive or self.place is None or self.multi.homes.may_leave(self.place)
+
+    def inherit(self):
+        """Before this worker opens: load what its predecessor served last, its most recent first. In a place that is
+        new there is nothing."""
+        at = self.multi.homes
+        at.set_open(self.place, False)      # still open if the predecessor was killed
+        end, count = time.monotonic() + homes.INHERIT, 0
+        try:
+            for db_name in at.take_note(self.place):
+                if not self.alive or time.monotonic() > end or not self.has_room():
+                    break
+                if homes.databases and db_name not in homes.databases().values():
+                    continue
+                if homes.may_open and not homes.may_open(db_name):
+                    continue
+                self.multi.pipe_ping(self.watchdog_pipe)
+                try:
+                    Registry(db_name)
+                    count += 1
+                except Exception:  # noqa: BLE001 - whoever asks for it sees the error
+                    _logger.info("Worker (%s) could not load %s in advance", self.pid, db_name, exc_info=True)
+            if count:
+                _logger.info("Worker (%s) loaded the %s databases of its predecessor.", self.pid, count)
+        finally:
+            at.set_open(self.place, True)
+
+    def _runloop(self):
+        if self.place is not None:
+            self.inherit()
+        super()._runloop()
+
+    def note_served(self):
+        """Tell whoever comes after this worker which database was asked for."""
+        db_name = getattr(threading.current_thread(), 'dbname', None)
+        if not db_name:
+            return
+        now, last = time.monotonic(), self.served.get(db_name)
+        self.served[db_name] = now
+        if last is None or now - last > 60:
+            self.served = {name: when for name, when in self.served.items() if now - when < 3600}
+            self.multi.homes.leave_note(self.place, sorted(self.served, key=self.served.get, reverse=True))
+
     def sleep(self):
         if self.place is None:
             return super().sleep()
+        if not self.alive:
+            return
         try:
             # not for long: somebody may have to be helped
             ready = select.select([self.multi.homes.lanes[self.place][1], self.multi.socket, self.wakeup_fd_r], [], [], homes.SOON / 4)
@@ -1342,12 +1395,11 @@ class WorkerHTTP(Worker):
             client.close()
         finally:
             at.set_busy(self.place, False)
+            self.note_served()
 
     def start(self):
         Worker.start(self)
         self.server = BaseWSGIServerNoBind(self.multi.app)
-        if self.place is not None:
-            self.multi.homes.set_open(self.place, True)
 
     def stop(self):
         super().stop()

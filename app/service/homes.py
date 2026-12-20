@@ -14,6 +14,11 @@ that serve this address, so that a database is loaded in two workers instead of 
 * a worker that is at the same request for ``LONG`` seconds (a report) gets nothing more, and what already waits for it is
   taken over by the next free worker; after ``SOON`` seconds already if a third is free.
 
+A worker that has reached its memory limit waits with leaving until all the others are open: they start together and
+grow alike, so they used to leave together, and everybody waited until all databases were loaded again. The next worker at
+its place first loads the databases that its predecessor served, named in shared memory, and only then opens; meanwhile
+the other home of each address serves it.
+
 The workers of scheduled jobs use the same places to share the databases among them (see WorkerCron).
 
 Connections travel between the workers over socket pairs made before the fork; the parent keeps them open, so the next
@@ -32,6 +37,8 @@ QUEUE = 2       # connections waiting at a home before others help
 SOON = 2        # seconds at one request after which a worker counts as away when others are free
 LONG = 6        # the same when they are not: longer than loading a database takes in a rush
 HEAD = 4096     # bytes looked at to find the address
+NOTE = 8192     # bytes per place for the names of the databases served there
+INHERIT = 60    # seconds at most that a new worker loads those of its predecessor before it opens
 
 # set by the module that knows the addresses (ht_saas_dbrouter): {address: database} of what this server serves now, and
 # whether a database may be opened at this moment. Without them nothing is loaded before somebody asks for it.
@@ -55,6 +62,7 @@ class Homes:
                 end.setblocking(False)
         # [sender][lane] given, [taker][lane] taken, then per lane: open, busy since
         self._memory = mmap.mmap(-1, 8 * (2 * size * size + 2 * size))
+        self._notes = mmap.mmap(-1, NOTE * size)
         self._ranks = {}
 
     def close(self):
@@ -99,6 +107,31 @@ class Homes:
     def calm(self):
         """A third of the workers has nothing to do."""
         return 3 * sum(self.is_open(lane) and not self.load(lane) for lane in range(self.size)) >= self.size
+
+    def may_leave(self, lane):
+        """The worker at ``lane`` wants to start again: True, and the place is closed, when no other place is. Two that
+        ask at the same moment: the first in order goes."""
+        others = [other for other in range(self.size) if other != lane]
+        if not all(self.is_open(other) for other in others):
+            return False
+        self.set_open(lane, False)
+        if all(self.is_open(other) for other in others if other < lane):
+            return True
+        self.set_open(lane, True)
+        return False
+
+    # -- what the next worker at a place should have loaded
+
+    def leave_note(self, lane, names):
+        data = '\n'.join(names).encode()[:NOTE - 2]
+        struct.pack_into('H%ds' % len(data), self._notes, NOTE * lane, len(data), data)
+
+    def take_note(self, lane):
+        """The names left at ``lane``, once: whatever happens with one of them does not happen again and again."""
+        size = struct.unpack_from('H', self._notes, NOTE * lane)[0]
+        data = self._notes[NOTE * lane + 2:NOTE * lane + 2 + size]
+        self.leave_note(lane, [])
+        return data.decode(errors='ignore').split('\n') if data else []
 
     # -- whose connection is it
 

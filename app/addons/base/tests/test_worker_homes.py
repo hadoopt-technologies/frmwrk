@@ -1,5 +1,6 @@
 import os
 import socket
+import threading
 import time
 from unittest.mock import patch
 
@@ -90,6 +91,36 @@ class TestWorkerHomes(BaseCase):
             os._exit(0 if self.homes.take(1, 1).recv(1) == b'x' else 1)
         self.assertEqual(os.waitpid(pid, 0)[1], 0)
         self.assertEqual(self.homes.waiting(1), 0)
+
+    def test_one_leaves_at_a_time(self):
+        self.assertTrue(self.homes.may_leave(3))
+        self.assertFalse(self.homes.is_open(3), "nobody sends it more")
+        self.assertFalse(self.homes.may_leave(1))
+        self.assertTrue(self.homes.is_open(1))
+        self.homes.set_open(3, True)
+        self.assertTrue(self.homes.may_leave(1), "the next one, once its successor is there")
+
+    def test_two_want_to_leave_at_the_same_moment(self):
+        really = self.homes.set_open
+
+        def both(lane, value):      # the other one closes between this one's look and its own closing
+            really(1 if lane == 4 else 4, False)
+            really(lane, value)
+        for lane, goes in ((1, True), (4, False)):
+            for place in range(6):
+                really(place, True)
+            with patch.object(self.homes, 'set_open', both):
+                self.assertIs(self.homes.may_leave(lane), goes)
+
+    def test_note_for_the_next_one(self):
+        self.assertEqual(self.homes.take_note(2), [])
+        self.homes.leave_note(2, ['b', 'a'])
+        self.homes.leave_note(3, ['c'])
+        self.assertEqual(self.homes.take_note(2), ['b', 'a'])
+        self.assertEqual(self.homes.take_note(2), [], "once")
+        self.homes.leave_note(3, ['name%05d' % i for i in range(3000)])
+        self.assertEqual(self.homes.take_note(3)[:2], ['name00000', 'name00001'])
+        self.assertEqual(self.homes.take_note(4), [])
 
     def test_silent_connection(self):
         self.assertIsNone(self.homes.address(self._connection()))
@@ -204,3 +235,42 @@ class TestWarmUp(BaseCase):
         self.loaded.update({'gone%s' % i: True for i in range(11)})
         self.worker.warm_up()
         self.assertFalse(self.worker.alive)
+
+    def _served(self, *names):
+        for name in names:
+            threading.current_thread().dbname = name
+            self.worker.note_served()
+
+    def test_the_next_worker_has_the_databases_before_it_opens(self):
+        self.addCleanup(setattr, threading.current_thread(), 'dbname', getattr(threading.current_thread(), 'dbname', None))
+        self.worker.served, self.room = {}, True
+        self._served('db3', 'db7', 'gone', 'db9')
+        self.closed = {'db7'}
+        opened = []
+        self.worker.multi.pipe_ping = lambda _pipe: opened.append(self.homes.is_open(0))
+        self.worker.watchdog_pipe = None
+        self.worker.inherit()
+        self.assertEqual(list(self.loaded), ['db9', 'db3'], "the last asked for first; not what moved or is upgraded")
+        self.assertEqual(opened, [False, False])
+        self.assertTrue(self.homes.is_open(0))
+
+    def test_memory_limit_waits_for_the_others(self):
+        from app.service import server      # noqa: PLC0415
+        worker = self.worker
+        worker.request_count, worker.request_max, worker.ppid = 0, 10, os.getppid()
+        worker.memory_limits = lambda: (1000, 2000)
+        self.patch(server, 'set_limit_memory_hard', lambda _limit: None)
+        self.patch(server.resource, 'setrlimit', lambda *_args: None)
+        used = [1100]
+        self.patch(server, 'memory_info', lambda _process: used[0])
+        self.homes.set_open(2, False)
+        worker.check_limits()
+        self.assertTrue(worker.alive, "another one starts again just now")
+        used[0] = 1600
+        worker.check_limits()
+        self.assertFalse(worker.alive, "too close to the hard limit")
+        worker.alive, used[0] = True, 1100
+        self.homes.set_open(2, True)
+        worker.check_limits()
+        self.assertFalse(worker.alive)
+        self.assertFalse(self.homes.is_open(0))
