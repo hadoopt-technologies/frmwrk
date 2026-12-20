@@ -45,6 +45,14 @@ class TestWorkerHomes(BaseCase):
                 self.assertTrue(self.homes.give(self._connection(), lane, 0))
         self.assertEqual(self._choose(), self.others[0])
 
+    def test_nobody_helps_in_a_rush(self):
+        for lane in range(6):
+            self.homes.set_busy(lane, True)
+        for lane in (self.first, self.second):
+            for _i in range(2 * homes.QUEUE):
+                self.homes.give(self._connection(), lane, 0)
+        self.assertIn(self._choose(), (self.first, self.second))
+
     def test_nothing_for_who_is_away_or_closed(self):
         self.homes.set_busy(self.first, True)
         self.homes.set_busy(self.second, True)
@@ -85,3 +93,35 @@ class TestWorkerHomes(BaseCase):
 
     def test_silent_connection(self):
         self.assertIsNone(self.homes.address(self._connection()))
+
+
+@tagged('-at_install', 'post_install')
+class TestCronHomes(BaseCase):
+    def setUp(self):
+        super().setUp()
+        from app.service import server      # noqa: PLC0415
+        self.homes = homes.Homes(3)
+        self.addCleanup(self.homes.close)
+        self.workers = []
+        for place in range(3):
+            self.homes.set_open(place, True)
+            worker = object.__new__(server.WorkerCron)
+            worker.place, worker.multi = place, type('Multi', (), {'homes_cron': self.homes})
+            self.workers.append(worker)
+        self.names = ['db%s' % i for i in range(60)]
+
+    def _visited(self):
+        return [[name for name in self.names if worker._visits(name)] for worker in self.workers]
+
+    def test_each_database_once(self):
+        visited = self._visited()
+        self.assertEqual(sorted(sum(visited, [])), sorted(self.names))
+        self.assertTrue(all(len(names) > 8 for names in visited))
+
+    def test_others_step_in_for_a_long_job(self):
+        before = self._visited()
+        self.homes.set_busy(0, True)
+        with patch.object(homes.time, 'monotonic', return_value=time.monotonic() + 11):
+            after = self._visited()
+        self.assertEqual(sorted(after[1] + after[2]), sorted(self.names))
+        self.assertLessEqual(set(before[1]), set(after[1]))

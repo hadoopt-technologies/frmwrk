@@ -8,10 +8,13 @@ A free worker still takes the next connection, but looks at the address it is fo
 that serve this address, so that a database is loaded in two workers instead of in all. The rules:
 
 * the first home if it is free, else the second;
-* both have work: the one with less, while nobody waits there for more than ``QUEUE`` others; after that any free worker,
-  so a server with one busy database uses all its workers;
+* both have work: the one with less. Others help only when more than ``QUEUE`` wait there and a third of the workers is
+  free, so a server with one busy database uses its workers, but in a rush nobody loads the databases of others: that
+  takes longer than what is waited for, and makes the rush worse;
 * a worker that is at the same request for ``LONG`` seconds (a report) gets nothing more, and what already waits for it is
-  taken over by the next free worker.
+  taken over by the next free worker; after ``SOON`` seconds already if a third is free.
+
+The workers of scheduled jobs use the same places to share the databases among them (see WorkerCron).
 
 Connections travel between the workers over socket pairs made before the fork; the parent keeps them open, so the next
 worker in the place of one that ended finds what waited for it. The counters are in shared memory. Each is written by one
@@ -26,7 +29,8 @@ import struct
 import time
 
 QUEUE = 2       # connections waiting at a home before others help
-LONG = 2        # seconds at one request after which a worker counts as away: longer than loading a database takes
+SOON = 2        # seconds at one request after which a worker counts as away when others are free
+LONG = 6        # the same when they are not: longer than loading a database takes in a rush
 HEAD = 4096     # bytes looked at to find the address
 _HOST = re.compile(rb'\r\nhost:[ \t]*([^\r\n:]+)', re.IGNORECASE)
 
@@ -78,6 +82,13 @@ class Homes:
     def set_busy(self, lane, value):
         self._set('d', 2 * self.size * self.size + self.size + lane, time.monotonic() if value else 0)
 
+    def load(self, lane):
+        return self.waiting(lane) + (1 if self.busy_for(lane) else 0)
+
+    def calm(self):
+        """A third of the workers has nothing to do."""
+        return 3 * sum(self.is_open(lane) and not self.load(lane) for lane in range(self.size)) >= self.size
+
     # -- whose connection is it
 
     def rank(self, address):
@@ -93,14 +104,15 @@ class Homes:
     def choose(self, address, me):
         """The place that serves the connection; ``me``, who asks, is free."""
         rank = [lane for lane in self.rank(address) if lane == me or self.is_open(lane)]
-        load = {lane: 0 if lane == me else self.waiting(lane) + (1 if self.busy_for(lane) else 0) for lane in rank}
-        homes = [lane for lane in rank[:2] if lane == me or self.busy_for(lane) < LONG]
+        load = {lane: 0 if lane == me else self.load(lane) for lane in rank}
+        calm = self.calm()
+        homes = [lane for lane in rank[:2] if lane == me or self.busy_for(lane) < (SOON if calm else LONG)]
         for lane in homes:
             if not load[lane]:
                 return lane
         if homes:
             best = min(homes, key=load.get)
-            if load[best] <= QUEUE:
+            if load[best] <= QUEUE or not calm:
                 return best
         return next((lane for lane in rank if not load[lane]), me)
 
@@ -138,8 +150,13 @@ class Homes:
 
     def take_over(self, me):
         """A connection that waits for somebody who is away, or None."""
+        away = None
         for lane in range(self.size):
-            if lane != me and self.waiting(lane) and (not self.is_open(lane) or self.busy_for(lane) >= LONG):
+            if lane == me or not self.waiting(lane):
+                continue
+            if away is None:
+                away = SOON if self.calm() else LONG
+            if not self.is_open(lane) or self.busy_for(lane) >= away:
                 if client := self.take(lane, me):
                     return client
         return None

@@ -852,6 +852,7 @@ class PreforkServer(CommonServer):
         self.queue = []
         self.long_polling_pid = None
         self.homes = None       # which worker serves which address, see homes.py
+        self.homes_cron = None  # and which one visits which database
 
     def pipe_new(self):
         pipe = os.pipe()
@@ -1008,6 +1009,8 @@ class PreforkServer(CommonServer):
         signal.signal(signal.SIGQUIT, dumpstacks)
         signal.signal(signal.SIGUSR1, log_ormcache_stats)
 
+        if config['max_cron_threads'] > 1:
+            self.homes_cron = homes.Homes(config['max_cron_threads'])
         if config['http_enable']:
             # listen to socket
             _logger.info('HTTP service (werkzeug) running on %s:%s', self.interface, self.port)
@@ -1236,7 +1239,7 @@ class WorkerHTTP(Worker):
             return super().sleep()
         try:
             # not for long: somebody may have to be helped
-            select.select([self.multi.homes.lanes[self.place][1], self.multi.socket, self.wakeup_fd_r], [], [], homes.LONG / 4)
+            select.select([self.multi.homes.lanes[self.place][1], self.multi.socket, self.wakeup_fd_r], [], [], homes.SOON / 4)
             empty_pipe(self.wakeup_fd_r)
         except select.error as e:
             if e.args[0] not in [errno.EINTR]:
@@ -1326,6 +1329,10 @@ class WorkerCron(Worker):
         # process.
         # Anywhere: workers that all start with the first database leave the last ones waiting.
         self.db_index = random.randrange(10 ** 6)
+        self.place = None
+        if multi.homes_cron:
+            taken = {worker.place for worker in multi.workers_cron.values()}
+            self.place = next((place for place in range(multi.homes_cron.size) if place not in taken), None)
         self.watchdog_timeout = multi.cron_timeout  # Use a distinct value for CRON Worker
 
     def sleep(self):
@@ -1366,16 +1373,50 @@ class WorkerCron(Worker):
             db_names = app.service.db.list_dbs(True)
         return db_names
 
+    AWAY = 10       # seconds at one database after which the others visit the databases of a worker
+
+    def _visits(self, db_name):
+        """Each database has one worker, so that it is loaded once and not in all of them; while that one is at a long
+        job, the next in line."""
+        if self.place is None:
+            return True
+        at = self.multi.homes_cron
+        for place in at.rank(db_name.encode()):
+            if place == self.place:
+                return True
+            if at.is_open(place) and at.busy_for(place) < self.AWAY:
+                return False
+        return True
+
+    def _loaded_for_nothing(self, db_names):
+        """Many databases in memory that are no longer served here: they moved to the other copy in a release."""
+        return len(set(Registry.registries).difference(db_names)) > 10
+
     def process_work(self):
         _logger.debug("WorkerCron (%s) polling for jobs", self.pid)
         db_names = self._db_list()
         if len(db_names):
-            self.db_index = (self.db_index + 1) % len(db_names)
-            db_name = db_names[self.db_index]
+            while True:
+                self.db_index = (self.db_index + 1) % len(db_names)
+                db_name = db_names[self.db_index]
+                if self._visits(db_name):
+                    break
+                if self.db_index == 0:
+                    return
             self.setproctitle(db_name)
 
             from app.addons import base
-            base.models.ir_cron.ir_cron._process_jobs(db_name)
+            at = self.multi.homes_cron if self.place is not None else None
+            if at:
+                at.set_busy(self.place, True)
+            try:
+                base.models.ir_cron.ir_cron._process_jobs(db_name)
+            finally:
+                if at:
+                    at.set_busy(self.place, False)
+            if self.db_index == 0 and self._loaded_for_nothing(db_names):
+                _logger.info("WorkerCron (%s) holds databases that are not served here any more.", self.pid)
+                self.alive = False
 
             # dont keep cursors in multi database mode
             if len(db_names) > 1:
@@ -1407,9 +1448,13 @@ class WorkerCron(Worker):
         else:
             _logger.warning("PG cluster in recovery mode, cron trigger not activated")
         self.dbcursor.commit()
+        if self.place is not None:
+            self.multi.homes_cron.set_open(self.place, True)
 
     def stop(self):
         super().stop()
+        if self.place is not None:
+            self.multi.homes_cron.set_open(self.place, False)
         self.dbcursor._cnx.close()
         self.dbcursor.close()
 
