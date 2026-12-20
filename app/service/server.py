@@ -1250,7 +1250,8 @@ class WorkerHTTP(Worker):
 
     def warm_up(self):
         """With nothing to do, load one database that this worker is the first home of: after a start of the server (a
-        release) the first people at each customer waited for it, and in the morning all of them at once."""
+        release) the first people at each customer waited for it, and in the morning all of them at once. Then those it
+        is the second home of, as far as they fit well below its memory limit."""
         at = self.multi.homes
         if not homes.databases or not at.calm():
             return
@@ -1259,9 +1260,11 @@ class WorkerHTTP(Worker):
             _logger.info("Worker (%s) holds databases that are not served here any more.", self.pid)
             self.alive = False
             return
-        for address, db_name in databases.items():
-            if at.rank(address.encode())[0] != self.place or db_name in Registry.registries:
+        for home, address, db_name in ((home, *item) for home in (0, 1) for item in databases.items()):
+            if at.rank(address.encode())[home] != self.place or db_name in Registry.registries:
                 continue
+            if home and not self.has_room():
+                return
             if self.not_warm.get(db_name, 0) > time.monotonic():
                 continue
             if homes.may_open and not homes.may_open(db_name):
@@ -1275,6 +1278,11 @@ class WorkerHTTP(Worker):
             finally:
                 at.set_busy(self.place, False)
             return
+
+    def has_room(self):
+        """Less than 60% of its memory limit used: a worker that reaches it starts again, with no database at all."""
+        limit = self.memory_limits()[0]
+        return not limit or memory_info(psutil.Process(os.getpid())) < 0.6 * limit
 
     def process_request(self, client, addr):
         client.setblocking(1)

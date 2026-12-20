@@ -151,9 +151,11 @@ class TestWarmUp(BaseCase):
         self.worker = object.__new__(server.WorkerHTTP)
         self.worker.place, self.worker.multi = 0, type('Multi', (), {'homes': self.homes})
         self.worker.pid, self.worker.alive, self.worker.not_warm = 1, True, {}
+        self.room = False
+        self.worker.has_room = lambda: self.room
 
-    def _mine(self):
-        return {name for address, name in self.known.items() if self.homes.rank(address.encode())[0] == 0}
+    def _mine(self, home=0):
+        return {name for address, name in self.known.items() if self.homes.rank(address.encode())[home] == 0}
 
     def test_its_own_one_at_a_time(self):
         self.worker.warm_up()
@@ -162,6 +164,28 @@ class TestWarmUp(BaseCase):
             self.worker.warm_up()
         self.assertEqual(set(self.loaded), self._mine())
         self.assertFalse(self.homes.busy_for(0))
+
+    def test_then_those_it_helps_with_while_there_is_room(self):
+        first, second = self._mine(), self._mine(1)
+        self.assertTrue(first and second)
+        for _i in range(60):
+            self.worker.warm_up()
+        self.assertEqual(set(self.loaded), first, "no room")
+        self.room = True
+        for _i in range(60):
+            self.worker.warm_up()
+        self.assertEqual(set(self.loaded), first | second)
+        self.assertEqual(set(list(self.loaded)[:len(first)]), first, "its own come first")
+
+    def test_room(self):
+        from app.service import server      # noqa: PLC0415
+        del self.worker.has_room
+        self.worker.memory_limits = lambda: (1000, 2000)
+        for used, room in ((599, True), (600, False)):
+            self.patch(server, 'memory_info', lambda _process, used=used: used)
+            self.assertIs(self.worker.has_room(), room)
+        self.worker.memory_limits = lambda: (0, 0)
+        self.assertTrue(self.worker.has_room())
 
     def test_not_in_a_rush_nor_under_upgrade(self):
         for place in (1, 2, 3):
