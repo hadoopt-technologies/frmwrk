@@ -32,6 +32,17 @@ QUEUE = 2       # connections waiting at a home before others help
 SOON = 2        # seconds at one request after which a worker counts as away when others are free
 LONG = 6        # the same when they are not: longer than loading a database takes in a rush
 HEAD = 4096     # bytes looked at to find the address
+
+# set by the module that knows the addresses (ht_saas_dbrouter): {address: database} of what this server serves now, and
+# whether a database may be opened at this moment. Without them nothing is loaded before somebody asks for it.
+databases = None
+may_open = None
+
+
+def left_behind(loaded, names):
+    """Many databases in memory that this server does not serve: in a release they moved to its other copy."""
+    return len(set(loaded).difference(names)) > 10
+
 _HOST = re.compile(rb'\r\nhost:[ \t]*([^\r\n:]+)', re.IGNORECASE)
 
 

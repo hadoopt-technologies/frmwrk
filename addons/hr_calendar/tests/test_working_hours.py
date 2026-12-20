@@ -274,3 +274,5 @@ class TestWorkingHours(TestHrCalendarCommon):
             'name': 'Talk', 'start': datetime(2023, 12, 26, 10), 'stop': datetime(2023, 12, 26, 11),
             'partner_ids': [(6, 0, partner.ids)]})
         self.assertFalse(event.unavailable_partner_ids)
+        event.write({'allday': True, 'start_date': '2023-12-26', 'stop_date': '2023-12-27'})
+        self.assertFalse(event.unavailable_partner_ids)

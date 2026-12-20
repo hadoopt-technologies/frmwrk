@@ -1230,6 +1230,7 @@ class WorkerHTTP(Worker):
         self.sock_timeout = float(sock_timeout) if sock_timeout else 2
         # its place among the workers, if there is one: more were added by a signal than there are places
         self.place = None
+        self.not_warm = {}
         if multi.homes:
             taken = {worker.place for worker in multi.workers_http.values()}
             self.place = next((place for place in range(multi.homes.size) if place not in taken), None)
@@ -1239,11 +1240,41 @@ class WorkerHTTP(Worker):
             return super().sleep()
         try:
             # not for long: somebody may have to be helped
-            select.select([self.multi.homes.lanes[self.place][1], self.multi.socket, self.wakeup_fd_r], [], [], homes.SOON / 4)
+            ready = select.select([self.multi.homes.lanes[self.place][1], self.multi.socket, self.wakeup_fd_r], [], [], homes.SOON / 4)
             empty_pipe(self.wakeup_fd_r)
+            if not ready[0]:
+                self.warm_up()
         except select.error as e:
             if e.args[0] not in [errno.EINTR]:
                 raise
+
+    def warm_up(self):
+        """With nothing to do, load one database that this worker is the first home of: after a start of the server (a
+        release) the first people at each customer waited for it, and in the morning all of them at once."""
+        at = self.multi.homes
+        if not homes.databases or not at.calm():
+            return
+        databases = homes.databases()
+        if homes.left_behind(Registry.registries, databases.values()):
+            _logger.info("Worker (%s) holds databases that are not served here any more.", self.pid)
+            self.alive = False
+            return
+        for address, db_name in databases.items():
+            if at.rank(address.encode())[0] != self.place or db_name in Registry.registries:
+                continue
+            if self.not_warm.get(db_name, 0) > time.monotonic():
+                continue
+            if homes.may_open and not homes.may_open(db_name):
+                continue
+            self.not_warm[db_name] = time.monotonic() + 600     # not again soon if it fails, or goes out of memory
+            at.set_busy(self.place, True)
+            try:
+                Registry(db_name)
+            except Exception:  # noqa: BLE001 - whoever asks for it sees the error
+                _logger.info("Worker (%s) could not load %s in advance", self.pid, db_name, exc_info=True)
+            finally:
+                at.set_busy(self.place, False)
+            return
 
     def process_request(self, client, addr):
         client.setblocking(1)
@@ -1388,10 +1419,6 @@ class WorkerCron(Worker):
                 return False
         return True
 
-    def _loaded_for_nothing(self, db_names):
-        """Many databases in memory that are no longer served here: they moved to the other copy in a release."""
-        return len(set(Registry.registries).difference(db_names)) > 10
-
     def process_work(self):
         _logger.debug("WorkerCron (%s) polling for jobs", self.pid)
         db_names = self._db_list()
@@ -1414,7 +1441,8 @@ class WorkerCron(Worker):
             finally:
                 if at:
                     at.set_busy(self.place, False)
-            if self.db_index == 0 and self._loaded_for_nothing(db_names):
+            if self.db_index == 0 and homes.left_behind(
+                    Registry.registries, homes.databases().values() if homes.databases else db_names):
                 _logger.info("WorkerCron (%s) holds databases that are not served here any more.", self.pid)
                 self.alive = False
 

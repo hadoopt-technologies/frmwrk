@@ -47,7 +47,9 @@ class CalendarEvent(models.Model):
         start = min(self.mapped('start')).replace(hour=0, minute=0, second=0, tzinfo=UTC)
         stop = max(self.mapped('stop')).replace(hour=23, minute=59, second=59, tzinfo=UTC)
         company_calendar = self.env.company.resource_calendar_id
-        global_interval = company_calendar._work_intervals_batch(start, stop)[False]
+        # a company without working hours is never closed
+        global_interval = company_calendar._work_intervals_batch(start, stop)[False] if company_calendar else Intervals(
+            [(start, stop, company_calendar)])
         interval_by_event = {}
         for event in self:
             if event.allday:

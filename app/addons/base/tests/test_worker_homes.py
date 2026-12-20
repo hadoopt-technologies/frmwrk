@@ -125,3 +125,58 @@ class TestCronHomes(BaseCase):
             after = self._visited()
         self.assertEqual(sorted(after[1] + after[2]), sorted(self.names))
         self.assertLessEqual(set(before[1]), set(after[1]))
+
+
+@tagged('-at_install', 'post_install')
+class TestWarmUp(BaseCase):
+    def setUp(self):
+        super().setUp()
+        from app.service import server      # noqa: PLC0415
+        self.homes = homes.Homes(4)
+        self.addCleanup(self.homes.close)
+        for place in range(4):
+            self.homes.set_open(place, True)
+        self.loaded, self.known = {}, {'%s.example.com' % i: 'db%s' % i for i in range(40)}
+        self.closed = set()
+        self.patch(homes, 'databases', lambda: self.known)
+        self.patch(homes, 'may_open', lambda name: name not in self.closed)
+        test = self
+
+        class FakeRegistry:
+            registries = self.loaded
+
+            def __new__(cls, name):
+                test.loaded[name] = True
+        self.patch(server, 'Registry', FakeRegistry)
+        self.worker = object.__new__(server.WorkerHTTP)
+        self.worker.place, self.worker.multi = 0, type('Multi', (), {'homes': self.homes})
+        self.worker.pid, self.worker.alive, self.worker.not_warm = 1, True, {}
+
+    def _mine(self):
+        return {name for address, name in self.known.items() if self.homes.rank(address.encode())[0] == 0}
+
+    def test_its_own_one_at_a_time(self):
+        self.worker.warm_up()
+        self.assertEqual(len(self.loaded), 1)
+        for _i in range(40):
+            self.worker.warm_up()
+        self.assertEqual(set(self.loaded), self._mine())
+        self.assertFalse(self.homes.busy_for(0))
+
+    def test_not_in_a_rush_nor_under_upgrade(self):
+        for place in (1, 2, 3):
+            self.homes.set_busy(place, True)
+        self.worker.warm_up()
+        self.assertFalse(self.loaded)
+        self.homes.set_busy(1, False)
+        self.closed = set(self.known.values())
+        self.worker.warm_up()
+        self.assertFalse(self.loaded)
+        self.closed = set()
+        self.worker.warm_up()
+        self.assertEqual(len(self.loaded), 1, "once the upgrade is over")
+
+    def test_lets_go_of_what_moved(self):
+        self.loaded.update({'gone%s' % i: True for i in range(11)})
+        self.worker.warm_up()
+        self.assertFalse(self.worker.alive)
