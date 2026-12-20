@@ -55,6 +55,25 @@ class TestOrmCache(TransactionCase):
         self.assertEqual(counter.miss, miss + 1)
         self.assertIn(key, cache)
 
+    def test_the_ways_of_calling_share_a_key(self):
+        """ Arguments by position, by name or left to their default are the same question; another one is not. """
+        IMD = self.env['ir.model.data']
+        xmlid = 'base.group_no_one'
+        self.env.registry.clear_cache()
+        expected = IMD._xmlid_lookup(xmlid)
+        counter = get_cache_key_counter(IMD._xmlid_lookup, xmlid)[2]
+        hit, miss = counter.hit, counter.miss
+        self.assertEqual(IMD._xmlid_lookup(xmlid=xmlid), expected)
+        self.assertEqual((counter.hit, counter.miss), (hit + 1, miss))
+        self.assertNotEqual(IMD._xmlid_lookup('base.group_user'), expected)
+        Menu = self.env['ir.ui.menu']
+        self.assertEqual(Menu._visible_menu_ids(), Menu._visible_menu_ids(debug=False))
+        self.assertGreaterEqual(Menu._visible_menu_ids(True), Menu._visible_menu_ids(False))
+        with self.assertRaises(TypeError):
+            IMD._xmlid_lookup()
+        with self.assertRaises(TypeError):
+            IMD._xmlid_lookup(xmlid, nonsense=1)
+
     def test_invalidation(self):
         self.assertEqual(self.env.registry.cache_invalidated, set())
         self.env.registry.clear_cache()

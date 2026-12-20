@@ -4,6 +4,7 @@
 # decorator makes wrappers that have the same API as their wrapped function
 from collections import Counter, defaultdict
 from decorator import decorator
+from functools import wraps
 from inspect import signature, Parameter
 import logging
 import time
@@ -61,7 +62,20 @@ class ormcache(object):
     def __call__(self, method):
         self.method = method
         self.determine_key()
-        lookup = decorator(self.lookup, method)
+        if self.skiparg is not None:
+            # the key is made of the positional arguments: they must be put in order first
+            lookup = decorator(self.lookup, method)
+        else:
+            # the function of the key has the signature of the method, defaults included, and puts the arguments in
+            # order itself. `decorator` did it with inspect.signature().bind() on every call, hits included, which took
+            # longer than the lookup (has_group alone is called thousands of times for a page).
+            self.key.__defaults__ = method.__defaults__
+            self.key.__kwdefaults__ = method.__kwdefaults__
+            cached = self.lookup
+
+            @wraps(method)
+            def lookup(*args, **kwargs):
+                return cached(method, *args, **kwargs)
         lookup.__cache__ = self
         return lookup
 
@@ -96,7 +110,7 @@ class ormcache(object):
         counter = STAT[(model.pool.db_name, model._name, self.method)]
         return model.pool._Registry__caches[self.cache_name], (model._name, self.method), counter
 
-    def lookup(self, method, *args, **kwargs):
+    def lookup(self, method, /, *args, **kwargs):
         d, key0, counter = self.lru(args[0])
         key = key0 + self.key(*args, **kwargs)
         try:

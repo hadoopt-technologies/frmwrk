@@ -104,3 +104,30 @@ class TestWebReadX2manyAccessRules(TransactionCase):
             partner_blocked.id, ids_returned,
             "Second web_read must not expose inaccessible x2many records.",
         )
+
+
+@tagged('post_install', '-at_install')
+class TestWebReadReference(TransactionCase):
+    """ The records a list refers to (a document and its model) are read together, with the result of one by one."""
+
+    def test_references_are_read_together(self):
+        partners = self.env['res.partner'].create([{'name': 'Referred %s' % i} for i in range(3)])
+        company = self.env['res.company'].create({'name': 'Referred Company'})
+        secret = self.env['ir.config_parameter'].create({'key': 'web.test_reference', 'value': 'x'})
+        gone = self.env['res.partner'].create({'name': 'Gone'})
+        records = [partners[0], partners[1], company, partners[0], partners[2], gone, secret]
+        attachments = self.env['ir.attachment'].create([
+            {'name': 'File %s' % i, 'res_model': record._name, 'res_id': record.id, 'public': True}
+            for i, record in enumerate(records)])
+        self.env.flush_all()
+        self.env.cr.execute("DELETE FROM res_partner WHERE id = %s", [gone.id])
+        self.env.invalidate_all()
+        user = new_test_user(self.env, login='reference@test.com', groups='base.group_user')
+        spec = {'name': {}, 'res_model': {}, 'res_id': {'fields': {'display_name': {}}}}
+        for asked in (attachments, attachments.with_user(user)):
+            alone = [attachment.web_read(spec)[0] for attachment in asked]
+            self.env.invalidate_all()
+            self.assertEqual(asked.web_read(spec), alone)
+        self.assertEqual(alone[0]['res_id'], {'id': partners[0].id, 'display_name': 'Referred 0'})
+        self.assertFalse(alone[5]['res_id'])
+        self.assertNotEqual(alone[6]['res_id']['display_name'], 'web.test_reference')       # no access to this one
