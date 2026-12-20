@@ -1,0 +1,145 @@
+"""Every address has two home workers.
+
+Any worker of a prefork server can serve any database, and used to: with many databases each worker loaded all of them,
+reached its memory limit after some fifty requests, and started again with none. With 50 customers at once the workers
+did little else than load databases.
+
+A free worker still takes the next connection, but looks at the address it is for and hands it to one of the two workers
+that serve this address, so that a database is loaded in two workers instead of in all. The rules:
+
+* the first home if it is free, else the second;
+* both have work: the one with less, while nobody waits there for more than ``QUEUE`` others; after that any free worker,
+  so a server with one busy database uses all its workers;
+* a worker that is at the same request for ``LONG`` seconds (a report) gets nothing more, and what already waits for it is
+  taken over by the next free worker.
+
+Connections travel between the workers over socket pairs made before the fork; the parent keeps them open, so the next
+worker in the place of one that ended finds what waited for it. The counters are in shared memory. Each is written by one
+process only, so no lock is needed.
+"""
+import contextlib
+import hashlib
+import mmap
+import re
+import socket
+import struct
+import time
+
+QUEUE = 2       # connections waiting at a home before others help
+LONG = 2        # seconds at one request after which a worker counts as away: longer than loading a database takes
+HEAD = 4096     # bytes looked at to find the address
+_HOST = re.compile(rb'\r\nhost:[ \t]*([^\r\n:]+)', re.IGNORECASE)
+
+
+class Homes:
+    def __init__(self, size):
+        self.size = size
+        self.lanes = [socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET) for _ in range(size)]
+        for pair in self.lanes:
+            for end in pair:
+                end.setblocking(False)
+        # [sender][lane] given, [taker][lane] taken, then per lane: open, busy since
+        self._memory = mmap.mmap(-1, 8 * (2 * size * size + 2 * size))
+        self._ranks = {}
+
+    def close(self):
+        for pair in self.lanes:
+            for end in pair:
+                end.close()
+
+    # -- the shared numbers
+
+    def _get(self, kind, index):
+        return struct.unpack_from(kind, self._memory, 8 * index)[0]
+
+    def _set(self, kind, index, value):
+        struct.pack_into(kind, self._memory, 8 * index, value)
+
+    def _count(self, table, process, lane):
+        index = table * self.size * self.size + process * self.size + lane
+        self._set('q', index, self._get('q', index) + 1)
+
+    def waiting(self, lane):
+        given, taken = (sum(self._get('q', table * self.size * self.size + process * self.size + lane)
+                            for process in range(self.size)) for table in (0, 1))
+        return max(given - taken, 0)
+
+    def is_open(self, lane):
+        return self._get('q', 2 * self.size * self.size + lane) == 1
+
+    def set_open(self, lane, value):
+        self._set('q', 2 * self.size * self.size + lane, int(value))
+        self.set_busy(lane, False)
+
+    def busy_for(self, lane):
+        since = self._get('d', 2 * self.size * self.size + self.size + lane)
+        return max(time.monotonic() - since, 1e-6) if since else 0
+
+    def set_busy(self, lane, value):
+        self._set('d', 2 * self.size * self.size + self.size + lane, time.monotonic() if value else 0)
+
+    # -- whose connection is it
+
+    def rank(self, address):
+        """All places, the homes of this address first: the same in every worker, and the others of each address differ."""
+        rank = self._ranks.get(address)
+        if rank is None:
+            if len(self._ranks) > 10000:
+                self._ranks.clear()
+            rank = self._ranks[address] = sorted(
+                range(self.size), key=lambda lane: hashlib.blake2b(b'%d %s' % (lane, address), digest_size=8).digest())
+        return rank
+
+    def choose(self, address, me):
+        """The place that serves the connection; ``me``, who asks, is free."""
+        rank = [lane for lane in self.rank(address) if lane == me or self.is_open(lane)]
+        load = {lane: 0 if lane == me else self.waiting(lane) + (1 if self.busy_for(lane) else 0) for lane in rank}
+        homes = [lane for lane in rank[:2] if lane == me or self.busy_for(lane) < LONG]
+        for lane in homes:
+            if not load[lane]:
+                return lane
+        if homes:
+            best = min(homes, key=load.get)
+            if load[best] <= QUEUE:
+                return best
+        return next((lane for lane in rank if not load[lane]), me)
+
+    @staticmethod
+    def address(client):
+        """The host that a fresh connection asks for, without taking anything from it; None: not (yet) to be seen."""
+        with contextlib.suppress(OSError):
+            client.settimeout(0.05)
+            if found := _HOST.search(client.recv(HEAD, socket.MSG_PEEK)):
+                return found[1].strip().lower()
+        return None
+
+    # -- handing over
+
+    def give(self, client, lane, me):
+        """True: the worker at ``lane`` has it now."""
+        try:
+            socket.send_fds(self.lanes[lane][0], [b'.'], [client.fileno()])
+        except OSError:     # full
+            return False
+        self._count(0, me, lane)
+        client.close()
+        return True
+
+    def take(self, lane, me):
+        """The next connection that waits at ``lane``, or None."""
+        try:
+            _data, fds, _flags, _address = socket.recv_fds(self.lanes[lane][1], 1, 1)
+        except OSError:
+            return None
+        if not fds:
+            return None
+        self._count(1, me, lane)
+        return socket.socket(fileno=fds[0])
+
+    def take_over(self, me):
+        """A connection that waits for somebody who is away, or None."""
+        for lane in range(self.size):
+            if lane != me and self.waiting(lane) and (not self.is_open(lane) or self.busy_for(lane) >= LONG):
+                if client := self.take(lane, me):
+                    return client
+        return None

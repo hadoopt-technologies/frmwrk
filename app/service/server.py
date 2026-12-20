@@ -56,6 +56,7 @@ import app
 from app.modules import get_modules
 from app.modules.registry import Registry
 from app.release import nt_service_name
+from app.service import homes
 from app.tools import config
 from app.tools.cache import log_ormcache_stats
 from app.tools.misc import stripped_sys_argv, dumpstacks
@@ -850,6 +851,7 @@ class PreforkServer(CommonServer):
         self.generation = 0
         self.queue = []
         self.long_polling_pid = None
+        self.homes = None       # which worker serves which address, see homes.py
 
     def pipe_new(self):
         pipe = os.pipe()
@@ -1016,7 +1018,9 @@ class PreforkServer(CommonServer):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             self.socket.setblocking(0)
             self.socket.bind((self.interface, self.port))
-            self.socket.listen(8 * self.population)
+            self.socket.listen(max(8 * self.population, 512))
+            if self.population > 2 and str(config.get('http_worker_homes', True)).lower() not in ('false', '0', 'no'):
+                self.homes = homes.Homes(self.population)
 
     def stop(self, graceful=True):
         if self.long_polling_pid is not None:
@@ -1221,6 +1225,22 @@ class WorkerHTTP(Worker):
         # DoS due to idle HTTP connections.
         sock_timeout = os.environ.get("ODOO_HTTP_SOCKET_TIMEOUT")
         self.sock_timeout = float(sock_timeout) if sock_timeout else 2
+        # its place among the workers, if there is one: more were added by a signal than there are places
+        self.place = None
+        if multi.homes:
+            taken = {worker.place for worker in multi.workers_http.values()}
+            self.place = next((place for place in range(multi.homes.size) if place not in taken), None)
+
+    def sleep(self):
+        if self.place is None:
+            return super().sleep()
+        try:
+            # not for long: somebody may have to be helped
+            select.select([self.multi.homes.lanes[self.place][1], self.multi.socket, self.wakeup_fd_r], [], [], homes.LONG / 4)
+            empty_pipe(self.wakeup_fd_r)
+        except select.error as e:
+            if e.args[0] not in [errno.EINTR]:
+                raise
 
     def process_request(self, client, addr):
         client.setblocking(1)
@@ -1241,6 +1261,8 @@ class WorkerHTTP(Worker):
         self.request_count += 1
 
     def process_work(self):
+        if self.place is not None:
+            return self.process_work_at_home()
         try:
             client, addr = self.multi.socket.accept()
             self.process_request(client, addr)
@@ -1248,9 +1270,50 @@ class WorkerHTTP(Worker):
             if e.errno not in (errno.EAGAIN, errno.ECONNABORTED):
                 raise
 
+    def process_work_at_home(self):
+        """What waits for this worker, else what waits for one that is away, else the next connection: for this worker,
+        or handed to the one that serves its address."""
+        at = self.multi.homes
+        client = at.take(self.place, self.place) or at.take_over(self.place)
+        if not client:
+            try:
+                client, _addr = self.multi.socket.accept()
+            except socket.error as e:
+                if e.errno not in (errno.EAGAIN, errno.ECONNABORTED):
+                    raise
+                return
+            address = at.address(client)
+            place = at.choose(address, self.place) if address else self.place
+            if place != self.place and at.give(client, place, self.place):
+                return
+        self.process_at_home(client)
+
+    def process_at_home(self, client):
+        at = self.multi.homes
+        at.set_busy(self.place, True)
+        try:
+            self.process_request(client, client.getpeername())
+        except socket.error as e:
+            # gone while it waited
+            if e.errno not in (errno.EAGAIN, errno.ECONNABORTED, errno.ENOTCONN, errno.ECONNRESET):
+                raise
+            client.close()
+        finally:
+            at.set_busy(self.place, False)
+
     def start(self):
         Worker.start(self)
         self.server = BaseWSGIServerNoBind(self.multi.app)
+        if self.place is not None:
+            self.multi.homes.set_open(self.place, True)
+
+    def stop(self):
+        super().stop()
+        if self.place is not None:
+            # nobody sends more; what is here already is still served
+            self.multi.homes.set_open(self.place, False)
+            while client := self.multi.homes.take(self.place, self.place):
+                self.process_at_home(client)
 
 class WorkerCron(Worker):
     """ Cron workers """

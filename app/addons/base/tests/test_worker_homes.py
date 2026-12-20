@@ -1,0 +1,87 @@
+import os
+import socket
+import time
+from unittest.mock import patch
+
+from app.service import homes
+from app.tests.common import BaseCase, tagged
+
+
+@tagged('-at_install', 'post_install')
+class TestWorkerHomes(BaseCase):
+    def setUp(self):
+        super().setUp()
+        self.homes = homes.Homes(6)
+        self.addCleanup(self.homes.close)
+        for lane in range(6):
+            self.homes.set_open(lane, True)
+        self.first, self.second, *self.others = self.homes.rank(b'a.example.com')
+
+    def _choose(self, me=None):
+        return self.homes.choose(b'a.example.com', self.others[-1] if me is None else me)
+
+    def _connection(self, data=b''):
+        here, there = socket.socketpair()
+        self.addCleanup(there.close)
+        there.sendall(data)
+        return here
+
+    def test_homes_are_spread(self):
+        first = [self.homes.rank(b'%d.example.com' % i)[0] for i in range(600)]
+        for lane in range(6):
+            self.assertGreater(first.count(lane), 60)
+
+    def test_first_home_then_second(self):
+        self.assertEqual(self._choose(), self.first)
+        self.assertEqual(self._choose(me=self.second), self.first)
+        self.homes.set_busy(self.first, True)
+        self.assertEqual(self._choose(), self.second)
+
+    def test_others_help_when_many_wait(self):
+        for lane in (self.first, self.second):
+            self.homes.set_busy(lane, True)
+            for _i in range(homes.QUEUE):
+                self.assertIn(self._choose(), (self.first, self.second))
+                self.assertTrue(self.homes.give(self._connection(), lane, 0))
+        self.assertEqual(self._choose(), self.others[0])
+
+    def test_nothing_for_who_is_away_or_closed(self):
+        self.homes.set_busy(self.first, True)
+        self.homes.set_busy(self.second, True)
+        with patch.object(homes.time, 'monotonic', return_value=time.monotonic() + homes.LONG + 1):
+            self.assertEqual(self._choose(), self.others[0])
+        self.homes.set_open(self.first, False)
+        self.homes.set_busy(self.second, False)
+        self.assertEqual(self._choose(), self.second)
+
+    def test_hand_over(self):
+        self.assertIsNone(self.homes.take(1, 1))
+        client = self._connection(b'GET / HTTP/1.0\r\nX: y\r\nHost: A.example.com:80\r\n\r\n')
+        self.assertEqual(self.homes.address(client), b'a.example.com')
+        self.assertTrue(self.homes.give(client, 1, 0))
+        self.assertEqual(self.homes.waiting(1), 1)
+        self.assertIsNone(self.homes.take_over(2), "its worker is there")
+        client = self.homes.take(1, 1)
+        self.addCleanup(client.close)
+        self.assertEqual(client.recv(14), b'GET / HTTP/1.0', "nothing was taken from it")
+        self.assertEqual(self.homes.waiting(1), 0)
+
+    def test_taken_over(self):
+        self.homes.give(self._connection(b'x'), 1, 0)
+        self.homes.set_busy(1, True)
+        with patch.object(homes.time, 'monotonic', return_value=time.monotonic() + homes.LONG + 1):
+            client = self.homes.take_over(2)
+        self.addCleanup(client.close)
+        self.assertEqual(client.recv(1), b'x')
+        self.assertEqual(self.homes.waiting(1), 0)
+
+    def test_between_processes(self):
+        self.homes.give(self._connection(b'x'), 1, 0)
+        pid = os.fork()
+        if not pid:
+            os._exit(0 if self.homes.take(1, 1).recv(1) == b'x' else 1)
+        self.assertEqual(os.waitpid(pid, 0)[1], 0)
+        self.assertEqual(self.homes.waiting(1), 0)
+
+    def test_silent_connection(self):
+        self.assertIsNone(self.homes.address(self._connection()))
