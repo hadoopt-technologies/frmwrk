@@ -10,7 +10,7 @@ from app.fields import Command
 from app.models import BaseModel, NewId
 from app.osv.expression import AND, TRUE_DOMAIN, normalize_domain
 from app.tools import unique, OrderedSet
-from app.exceptions import AccessError, UserError
+from app.exceptions import AccessError, MissingError, UserError
 from collections import defaultdict
 from app.tools.translate import LazyTranslate
 
@@ -215,6 +215,26 @@ class Base(models.AbstractModel):
                     vals['id']: vals
                     for vals in values_list
                 }
+                # the records referred to, read together per model; one that is missing or may not be read (then none of
+                # its model is here) is read alone below, as it decides by itself
+                read_together = {}
+                if len(self) > 1 and 'fields' in field_spec:
+                    ids_by_model = defaultdict(list)
+                    for record in self:
+                        if not record[field_name]:
+                            continue
+                        if field.type == 'reference':
+                            ids_by_model[record[field_name]._name].append(record[field_name].id)
+                        elif record[field.model_field]:
+                            ids_by_model[record[field.model_field]].append(record[field_name])
+                    for model_name, ids in ids_by_model.items():
+                        co_records = self.env[model_name].browse(unique(ids)).with_context(**field_spec.get('context', {}))
+                        try:
+                            for vals in co_records.web_read(field_spec['fields']):
+                                read_together[model_name, vals['id']] = vals
+                        except (AccessError, MissingError):
+                            pass
+
                 for record in self:
                     if not record[field_name]:
                         continue
@@ -234,7 +254,8 @@ class Base(models.AbstractModel):
 
                     if 'fields' in field_spec:
                         try:
-                            reference_read = co_record.web_read(field_spec['fields'])
+                            together = read_together.get((co_record._name, co_record.id))
+                            reference_read = [dict(together)] if together else co_record.web_read(field_spec['fields'])
                         except AccessError:
                             reference_read = [{'id': co_record.id, 'display_name': self.env._("You don't have access to this record")}]
                         if any(fname != 'id' for fname in field_spec['fields']):

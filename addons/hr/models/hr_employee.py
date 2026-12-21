@@ -194,8 +194,10 @@ class HrEmployeePrivate(models.Model):
         # if we try to read them directly (very uncommon use case). Don't add your field on this
         # list if you can specify the group on the field directly (as all the other fields).
         result = super().check_field_access_rights(operation, field_names)
-        if not self.env.user.has_group("hr.group_hr_user"):
-            result = [field for field in result if field not in ['activity_calendar_event_id', 'rating_ids', 'website_message_ids', 'message_has_sms_error']]
+        # (the fields first: this runs for each field read of each employee, the group matters for four of them)
+        hidden = {'activity_calendar_event_id', 'rating_ids', 'website_message_ids', 'message_has_sms_error'}
+        if not hidden.isdisjoint(result) and not self.env.user.has_group("hr.group_hr_user"):
+            result = [field for field in result if field not in hidden]
         return result
 
     @api.depends('name', 'user_id.avatar_1920', 'image_1920')

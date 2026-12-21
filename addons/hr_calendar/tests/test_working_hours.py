@@ -256,3 +256,23 @@ class TestWorkingHours(TestHrCalendarCommon):
             {'daysOfWeek': [5], 'startTime': '07:00', 'endTime': '11:00'},
             {'daysOfWeek': [5], 'startTime': '12:00', 'endTime': '15:00'},
         ])
+
+    def test_nobody_knows_the_hours(self):
+        """Neither the employee nor the company has working hours: shown as free, and the others' hours stay."""
+        self.env.user.tz = 'Europe/Brussels'
+        week = (datetime(2023, 12, 25).isoformat(), datetime(2023, 12, 31).isoformat())
+        with_hours = self.env['res.partner'].get_working_hours_for_all_attendees([self.partnerA.id], *week)
+        self.env.company.resource_calendar_id = False
+        partner = self.env['res.partner'].create({'name': 'No hours'})
+        self.env['hr.employee'].create({'name': 'No hours', 'work_contact_id': partner.id,
+                                        'company_id': self.env.company.id, 'resource_calendar_id': False})
+        self.assertEqual(self.env['res.partner'].get_working_hours_for_all_attendees([partner.id], *week),
+                         [{'daysOfWeek': list(range(7)), 'startTime': '00:00', 'endTime': '24:00'}])
+        self.assertEqual(
+            self.env['res.partner'].get_working_hours_for_all_attendees([self.partnerA.id, partner.id], *week), with_hours)
+        event = self.env['calendar.event'].create({
+            'name': 'Talk', 'start': datetime(2023, 12, 26, 10), 'stop': datetime(2023, 12, 26, 11),
+            'partner_ids': [(6, 0, partner.ids)]})
+        self.assertFalse(event.unavailable_partner_ids)
+        event.write({'allday': True, 'start_date': '2023-12-26', 'stop_date': '2023-12-27'})
+        self.assertFalse(event.unavailable_partner_ids)

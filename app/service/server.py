@@ -56,6 +56,7 @@ import app
 from app.modules import get_modules
 from app.modules.registry import Registry
 from app.release import nt_service_name
+from app.service import homes
 from app.tools import config
 from app.tools.cache import log_ormcache_stats
 from app.tools.misc import stripped_sys_argv, dumpstacks
@@ -76,10 +77,10 @@ def memory_info(process):
     return pmem.vms
 
 
-def set_limit_memory_hard():
+def set_limit_memory_hard(limit=None):
     if platform.system() != 'Linux':
         return
-    limit_memory_hard = config['limit_memory_hard']
+    limit_memory_hard = limit or config['limit_memory_hard']
     if app.evented and config['limit_memory_hard_gevent']:
         limit_memory_hard = config['limit_memory_hard_gevent']
     if limit_memory_hard:
@@ -441,7 +442,7 @@ class ThreadedServer(CommonServer):
         elif hasattr(signal, 'SIGXCPU') and sig == signal.SIGXCPU:
             sys.stderr.write("CPU time limit exceeded! Shutting down immediately\n")
             sys.stderr.flush()
-            os._exit(0)
+            os._exit(1)     # killed half-way: whoever started this process must not take it for done
         elif sig == signal.SIGHUP:
             if self.quit_signals_received:
                 # A shutdown or phoenix restart is already pending. One file
@@ -850,6 +851,8 @@ class PreforkServer(CommonServer):
         self.generation = 0
         self.queue = []
         self.long_polling_pid = None
+        self.homes = None       # which worker serves which address, see homes.py
+        self.homes_cron = None  # and which one visits which database
 
     def pipe_new(self):
         pipe = os.pipe()
@@ -1006,6 +1009,8 @@ class PreforkServer(CommonServer):
         signal.signal(signal.SIGQUIT, dumpstacks)
         signal.signal(signal.SIGUSR1, log_ormcache_stats)
 
+        if config['max_cron_threads'] > 1:
+            self.homes_cron = homes.Homes(config['max_cron_threads'])
         if config['http_enable']:
             # listen to socket
             _logger.info('HTTP service (werkzeug) running on %s:%s', self.interface, self.port)
@@ -1016,7 +1021,9 @@ class PreforkServer(CommonServer):
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             self.socket.setblocking(0)
             self.socket.bind((self.interface, self.port))
-            self.socket.listen(8 * self.population)
+            self.socket.listen(max(8 * self.population, 512))
+            if self.population > 2 and str(config.get('http_worker_homes', True)).lower() not in ('false', '0', 'no'):
+                self.homes = homes.Homes(self.population)
 
     def stop(self, graceful=True):
         if self.long_polling_pid is not None:
@@ -1125,22 +1132,32 @@ class Worker(object):
             _logger.info("Worker (%s) Parent changed", self.pid)
             self.alive = False
         # check for lifetime
-        if self.request_count >= self.request_max:
+        if self.request_count >= self.request_max and self.may_leave():
             _logger.info("Worker (%d) max request (%s) reached.", self.pid, self.request_count)
             self.alive = False
         # Reset the worker if it consumes too much memory (e.g. caused by a memory leak).
         memory = memory_info(psutil.Process(os.getpid()))
-        if config['limit_memory_soft'] and memory > config['limit_memory_soft']:
+        limit_memory_soft, limit_memory_hard = self.memory_limits()
+        if limit_memory_soft and memory > limit_memory_soft and (
+                # no waiting for the others when the hard limit comes near: there requests fail
+                memory > (limit_memory_soft + max(limit_memory_hard or 0, limit_memory_soft)) / 2 or self.may_leave()):
             _logger.info('Worker (%d) virtual memory limit (%s) reached.', self.pid, memory)
             self.alive = False      # Commit suicide after the request.
 
-        set_limit_memory_hard()
+        set_limit_memory_hard(limit_memory_hard)
 
         # update RLIMIT_CPU so limit_time_cpu applies per unit of work
         r = resource.getrusage(resource.RUSAGE_SELF)
         cpu_time = r.ru_utime + r.ru_stime
         soft, hard = resource.getrlimit(resource.RLIMIT_CPU)
         resource.setrlimit(resource.RLIMIT_CPU, (int(cpu_time + config['limit_time_cpu']), hard))
+
+    def memory_limits(self):
+        return config['limit_memory_soft'], config['limit_memory_hard']
+
+    def may_leave(self):
+        """Whether the worker may start again now (a limit is reached)."""
+        return True
 
     def process_work(self):
         pass
@@ -1217,6 +1234,111 @@ class WorkerHTTP(Worker):
         # DoS due to idle HTTP connections.
         sock_timeout = os.environ.get("ODOO_HTTP_SOCKET_TIMEOUT")
         self.sock_timeout = float(sock_timeout) if sock_timeout else 2
+        # its place among the workers, if there is one: more were added by a signal than there are places
+        self.place = None
+        self.not_warm = {}
+        self.served = {}        # {database: when somebody asked for it last}
+        self.helped = False     # with the last connection: there may be more
+        if multi.homes:
+            taken = {worker.place for worker in multi.workers_http.values()}
+            self.place = next((place for place in range(multi.homes.size) if place not in taken), None)
+
+    def may_leave(self):
+        return not self.alive or self.place is None or self.multi.homes.may_leave(self.place)
+
+    def inherit(self):
+        """Before this worker opens: load what its predecessor served last, its most recent first. In a place that is
+        new there is nothing."""
+        at = self.multi.homes
+        at.set_open(self.place, False)      # still open if the predecessor was killed
+        end, count = time.monotonic() + homes.INHERIT, 0
+        try:
+            for db_name in at.take_note(self.place):
+                if not self.alive or time.monotonic() > end or not self.has_room():
+                    break
+                if homes.databases and db_name not in homes.databases().values():
+                    continue
+                if homes.may_open and not homes.may_open(db_name):
+                    continue
+                self.multi.pipe_ping(self.watchdog_pipe)
+                try:
+                    Registry(db_name)
+                    count += 1
+                except Exception:  # noqa: BLE001 - whoever asks for it sees the error
+                    _logger.info("Worker (%s) could not load %s in advance", self.pid, db_name, exc_info=True)
+            if count:
+                _logger.info("Worker (%s) loaded the %s databases of its predecessor.", self.pid, count)
+        finally:
+            at.set_open(self.place, True)
+
+    def _runloop(self):
+        if self.place is not None:
+            self.inherit()
+        super()._runloop()
+
+    def note_served(self):
+        """Tell whoever comes after this worker which database was asked for."""
+        db_name = getattr(threading.current_thread(), 'dbname', None)
+        if not db_name:
+            return
+        now, last = time.monotonic(), self.served.get(db_name)
+        self.served[db_name] = now
+        if last is None or now - last > 60:
+            self.served = {name: when for name, when in self.served.items() if now - when < 3600}
+            self.multi.homes.leave_note(self.place, sorted(self.served, key=self.served.get, reverse=True))
+
+    def sleep(self):
+        if self.place is None:
+            return super().sleep()
+        if not self.alive:
+            return
+        at = self.multi.homes
+        try:
+            # not for long: somebody may have to be helped
+            timeout = 0 if self.helped else homes.LOOK if at.anybody_waits() else homes.SOON / 4
+            ready = select.select([at.lanes[self.place][1], self.multi.socket, self.wakeup_fd_r], [], [], timeout)
+            empty_pipe(self.wakeup_fd_r)
+            if not ready[0] and timeout > homes.LOOK:
+                self.warm_up()
+        except select.error as e:
+            if e.args[0] not in [errno.EINTR]:
+                raise
+
+    def warm_up(self):
+        """With nothing to do, load one database that this worker is the first home of: after a start of the server (a
+        release) the first people at each customer waited for it, and in the morning all of them at once. Then those it
+        is the second home of, as far as they fit well below its memory limit."""
+        at = self.multi.homes
+        if not homes.databases or not at.calm():
+            return
+        databases = homes.databases()
+        if homes.left_behind(Registry.registries, databases.values()):
+            _logger.info("Worker (%s) holds databases that are not served here any more.", self.pid)
+            self.alive = False
+            return
+        for home, address, db_name in ((home, *item) for home in (0, 1) for item in databases.items()):
+            if at.rank(address.encode())[home] != self.place or db_name in Registry.registries:
+                continue
+            if home and not self.has_room():
+                return
+            if self.not_warm.get(db_name, 0) > time.monotonic():
+                continue
+            if homes.may_open and not homes.may_open(db_name):
+                continue
+            self.not_warm[db_name] = time.monotonic() + 600     # not again soon if it fails, or goes out of memory
+            at.set_busy(self.place, True)
+            try:
+                Registry(db_name)
+            except Exception:  # noqa: BLE001 - whoever asks for it sees the error
+                _logger.info("Worker (%s) could not load %s in advance", self.pid, db_name, exc_info=True)
+            finally:
+                at.set_busy(self.place, False)
+            return
+
+    def has_room(self):
+        """Less than 60% of its memory limit used: a worker that reaches it starts again, with no database at all."""
+        limit = self.memory_limits()[0]
+        return not limit or memory_info(psutil.Process(os.getpid())) < 0.6 * limit
 
     def process_request(self, client, addr):
         client.setblocking(1)
@@ -1237,6 +1359,8 @@ class WorkerHTTP(Worker):
         self.request_count += 1
 
     def process_work(self):
+        if self.place is not None:
+            return self.process_work_at_home()
         try:
             client, addr = self.multi.socket.accept()
             self.process_request(client, addr)
@@ -1244,9 +1368,58 @@ class WorkerHTTP(Worker):
             if e.errno not in (errno.EAGAIN, errno.ECONNABORTED):
                 raise
 
+    def has_loaded(self, address):
+        """The database of this address is in the memory of this worker."""
+        db_name = homes.databases and homes.databases().get(address.decode('latin-1'))
+        return bool(db_name) and db_name in Registry.registries
+
+    def process_work_at_home(self):
+        """What waits for this worker, else what waits for one that is away or has too much to do, else the next
+        connection: for this worker, or handed to the one that serves its address."""
+        at = self.multi.homes
+        client = at.take(self.place, self.place)
+        self.helped = False
+        if not client:
+            client = at.take_over(self.place) or at.help(self.place, self.has_loaded)
+            self.helped = bool(client)
+        if not client:
+            try:
+                client, _addr = self.multi.socket.accept()
+            except socket.error as e:
+                if e.errno not in (errno.EAGAIN, errno.ECONNABORTED):
+                    raise
+                return
+            address = at.address(client)
+            place = at.choose(address, self.place, self.has_loaded(address)) if address else self.place
+            if place != self.place and at.give(client, place, self.place):
+                return
+        self.process_at_home(client)
+
+    def process_at_home(self, client):
+        at = self.multi.homes
+        at.set_busy(self.place, True)
+        try:
+            self.process_request(client, client.getpeername())
+        except socket.error as e:
+            # gone while it waited
+            if e.errno not in (errno.EAGAIN, errno.ECONNABORTED, errno.ENOTCONN, errno.ECONNRESET):
+                raise
+            client.close()
+        finally:
+            at.set_busy(self.place, False)
+            self.note_served()
+
     def start(self):
         Worker.start(self)
         self.server = BaseWSGIServerNoBind(self.multi.app)
+
+    def stop(self):
+        super().stop()
+        if self.place is not None:
+            # nobody sends more; what is here already is still served
+            self.multi.homes.set_open(self.place, False)
+            while client := self.multi.homes.take(self.place, self.place):
+                self.process_at_home(client)
 
 class WorkerCron(Worker):
     """ Cron workers """
@@ -1257,7 +1430,12 @@ class WorkerCron(Worker):
         # process_work() below process a single database per call.
         # The variable db_index is keeping track of the next database to
         # process.
-        self.db_index = 0
+        # Anywhere: workers that all start with the first database leave the last ones waiting.
+        self.db_index = random.randrange(10 ** 6)
+        self.place = None
+        if multi.homes_cron:
+            taken = {worker.place for worker in multi.workers_cron.values()}
+            self.place = next((place for place in range(multi.homes_cron.size) if place not in taken), None)
         self.watchdog_timeout = multi.cron_timeout  # Use a distinct value for CRON Worker
 
     def sleep(self):
@@ -1276,6 +1454,14 @@ class WorkerCron(Worker):
                 if e.args[0] != errno.EINTR:
                     raise
 
+    def memory_limits(self):
+        """limit_memory_soft_cron in the configuration, else twice the limit of the other workers. A cron worker visits
+        every database of the server: with many of them it reached the common limit within minutes, started again
+        with none loaded, and spent more time loading databases than running their jobs."""
+        soft, hard = super().memory_limits()
+        cron = int(config.get('limit_memory_soft_cron') or 2 * (soft or 0))
+        return cron, max(hard, cron + cron // 4) if hard and cron else hard
+
     def check_limits(self):
         super().check_limits()
 
@@ -1290,16 +1476,47 @@ class WorkerCron(Worker):
             db_names = app.service.db.list_dbs(True)
         return db_names
 
+    AWAY = 10       # seconds at one database after which the others visit the databases of a worker
+
+    def _visits(self, db_name):
+        """Each database has one worker, so that it is loaded once and not in all of them; while that one is at a long
+        job, the next in line."""
+        if self.place is None:
+            return True
+        at = self.multi.homes_cron
+        for place in at.rank(db_name.encode()):
+            if place == self.place:
+                return True
+            if at.is_open(place) and at.busy_for(place) < self.AWAY:
+                return False
+        return True
+
     def process_work(self):
         _logger.debug("WorkerCron (%s) polling for jobs", self.pid)
         db_names = self._db_list()
         if len(db_names):
-            self.db_index = (self.db_index + 1) % len(db_names)
-            db_name = db_names[self.db_index]
+            while True:
+                self.db_index = (self.db_index + 1) % len(db_names)
+                db_name = db_names[self.db_index]
+                if self._visits(db_name):
+                    break
+                if self.db_index == 0:
+                    return
             self.setproctitle(db_name)
 
             from app.addons import base
-            base.models.ir_cron.ir_cron._process_jobs(db_name)
+            at = self.multi.homes_cron if self.place is not None else None
+            if at:
+                at.set_busy(self.place, True)
+            try:
+                base.models.ir_cron.ir_cron._process_jobs(db_name)
+            finally:
+                if at:
+                    at.set_busy(self.place, False)
+            if self.db_index == 0 and homes.left_behind(
+                    Registry.registries, homes.databases().values() if homes.databases else db_names):
+                _logger.info("WorkerCron (%s) holds databases that are not served here any more.", self.pid)
+                self.alive = False
 
             # dont keep cursors in multi database mode
             if len(db_names) > 1:
@@ -1331,9 +1548,13 @@ class WorkerCron(Worker):
         else:
             _logger.warning("PG cluster in recovery mode, cron trigger not activated")
         self.dbcursor.commit()
+        if self.place is not None:
+            self.multi.homes_cron.set_open(self.place, True)
 
     def stop(self):
         super().stop()
+        if self.place is not None:
+            self.multi.homes_cron.set_open(self.place, False)
         self.dbcursor._cnx.close()
         self.dbcursor.close()
 

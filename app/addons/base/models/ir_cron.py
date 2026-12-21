@@ -1,4 +1,6 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
+import contextlib
+import fcntl
 import logging
 import threading
 import time
@@ -13,7 +15,7 @@ import app
 from app import api, fields, models, _
 from app.exceptions import UserError
 from app.modules.registry import Registry
-from app.tools import SQL
+from app.tools import SQL, config
 
 _logger = logging.getLogger(__name__)
 
@@ -27,6 +29,74 @@ MIN_DELTA_BEFORE_DEACTIVATION = timedelta(days=7)
 
 # custom function to call instead of default PostgreSQL's `pg_notify`
 ODOO_NOTIFY_FUNCTION = os.getenv('ODOO_NOTIFY_FUNCTION', 'pg_notify')
+
+
+# The cron workers are shared by every database of the server. A job whose last run took SLOW_JOB seconds or more
+# runs only while it holds one of a few slots, fewer than there are workers: whatever the slow jobs of some databases
+# do, workers stay free for the quick jobs of all the others.
+SLOW_JOB = 10
+# A job that says it has records left is started again at once, up to MAX_BATCH_PER_CRON_JOB times, but not after this
+# many seconds: then the jobs of the other databases come first and it goes on in its next turn.
+JOB_TURN = 10
+# A job that holds one of the slots keeps no quick job waiting: it may go on for longer, as every visit of a worker to a
+# database comes only after its round through all the others.
+SLOW_JOB_TURN = 60
+
+
+def _slow_job_dir():
+    path = os.path.join(config['data_dir'], 'cron_slow')
+    os.makedirs(path, mode=0o700, exist_ok=True)
+    return path
+
+
+def _slow_job_slots():
+    """How many slow jobs run at a time: cron_slow_slots in the configuration, else all workers but two."""
+    workers = config['max_cron_threads']
+    if workers < 2:
+        return workers
+    return min(max(int(config.get('cron_slow_slots') or workers - 2), 1), workers - 1)
+
+
+@contextlib.contextmanager
+def _slow_job_slot(db_name, job_id):
+    """0: not now; 1: a quick job, may run; 2: a slow job, runs in one of the slots."""
+    slots = _slow_job_slots()
+    held, free = None, True
+    if slots and slots < config['max_cron_threads']:
+        try:
+            root = _slow_job_dir()
+            if os.path.exists(os.path.join(root, f'{db_name}.{job_id}')):
+                free = False
+                for number in range(slots):
+                    # each server process group has its own workers, so its own slots
+                    handle = open(os.path.join(root, f"_slot_{config['http_port']}_{number}.lock"), 'a')
+                    try:
+                        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        handle.close()
+                        continue
+                    held, free = handle, True
+                    break
+        except OSError:
+            _logger.warning("slow job slots not available, job %s runs as any other", job_id, exc_info=True)
+            free = True
+    try:
+        yield 2 if held else int(free)
+    finally:
+        if held:
+            held.close()
+
+
+def _remember_slow_job(db_name, job_id, seconds):
+    try:
+        path = os.path.join(_slow_job_dir(), f'{db_name}.{job_id}')
+        if seconds >= SLOW_JOB:
+            with open(path, 'w') as marker:
+                marker.write('%d' % seconds)
+        elif os.path.exists(path):
+            os.remove(path)
+    except OSError:
+        _logger.warning("could not note how long job %s took", job_id, exc_info=True)
 
 
 class BadVersion(Exception):
@@ -137,20 +207,27 @@ class ir_cron(models.Model):
                 cls._check_modules_state(cron_cr, jobs)
 
                 for job_id in (job['id'] for job in jobs):
-                    try:
-                        job = cls._acquire_one_job(cron_cr, job_id)
-                    except psycopg2.extensions.TransactionRollbackError:
-                        cron_cr.rollback()
-                        _logger.debug("job %s has been processed by another worker, skip", job_id)
-                        continue
-                    if not job:
-                        _logger.debug("another worker is processing job %s, skip", job_id)
-                        continue
-                    _logger.debug("job %s acquired", job_id)
-                    # take into account overridings of _process_job() on that database
-                    registry = Registry(db_name).check_signaling()
-                    registry[cls._name]._process_job(db, cron_cr, job)
-                    _logger.debug("job %s updated and released", job_id)
+                    with _slow_job_slot(db_name, job_id) as free:
+                        if not free:
+                            _logger.debug("job %s is a slow one and enough of those run already, later", job_id)
+                            continue
+                        try:
+                            job = cls._acquire_one_job(cron_cr, job_id)
+                        except psycopg2.extensions.TransactionRollbackError:
+                            cron_cr.rollback()
+                            _logger.debug("job %s has been processed by another worker, skip", job_id)
+                            continue
+                        if not job:
+                            _logger.debug("another worker is processing job %s, skip", job_id)
+                            continue
+                        _logger.debug("job %s acquired", job_id)
+                        # take into account overridings of _process_job() on that database
+                        registry = Registry(db_name).check_signaling()
+                        started = time.monotonic()
+                        job['in_slot'] = free == 2
+                        registry[cls._name]._process_job(db, cron_cr, job)
+                        _remember_slow_job(db_name, job_id, time.monotonic() - started)
+                        _logger.debug("job %s updated and released", job_id)
 
         except BadVersion:
             _logger.warning('Skipping database %s as its base version is not %s.', db_name, BASE_VERSION)
@@ -380,8 +457,8 @@ class ir_cron(models.Model):
             ir_cron._reschedule_later(job)
         elif status == CompletionStatus.PARTIALLY_DONE:
             ir_cron._reschedule_asap(job)
-            if os.getenv('ODOO_NOTIFY_CRON_CHANGES'):
-                cron_cr.postcommit.add(ir_cron._notifydb)  # See: `_notifydb`
+            # wake the workers: the next turn follows the other databases' jobs, not a minute's sleep
+            cron_cr.postcommit.add(ir_cron._notifydb)
         else:
             raise RuntimeError("unreachable")
 
@@ -400,7 +477,9 @@ class ir_cron(models.Model):
 
         - the server action returned and notified that there are
           remaining records to process, but this cron worker ran this
-          server action 10 times already: ``'partially done'``;
+          server action 10 times, or for JOB_TURN seconds (SLOW_JOB_TURN
+          and as often as needed in a slot of the slow jobs), already:
+          ``'partially done'``;
 
         - the server action was able to commit and notify some work done,
           but later crashed due to an exception: ``'partially done'``;
@@ -418,7 +497,11 @@ class ir_cron(models.Model):
             cron = env[cls._name].browse(job['id'])
 
             status = None
-            for i in range(MAX_BATCH_PER_CRON_JOB):
+            started = time.monotonic()
+            turn, batches = JOB_TURN, MAX_BATCH_PER_CRON_JOB
+            if job.get('in_slot'):
+                turn, batches = SLOW_JOB_TURN, MAX_BATCH_PER_CRON_JOB * SLOW_JOB_TURN // JOB_TURN
+            for i in range(batches):
                 cron, progress = cron._add_progress(timed_out_counter=timed_out_counter)
                 job_cr.commit()
 
@@ -450,6 +533,8 @@ class ir_cron(models.Model):
                 _logger.info('Job %r (%s) processed %s records, %s records remaining',
                              job['cron_name'], job['id'], progress.done, progress.remaining)
                 if status in (CompletionStatus.FULLY_DONE, CompletionStatus.FAILED):
+                    break
+                if time.monotonic() - started >= turn:
                     break
 
         return status

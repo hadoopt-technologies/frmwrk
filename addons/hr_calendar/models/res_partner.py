@@ -1,7 +1,7 @@
 # Part of Odoo. See LICENSE file for full copyright and licensing details.
 
 from pytz import UTC, timezone
-from datetime import datetime
+from datetime import datetime, timedelta
 from collections import defaultdict
 from functools import reduce
 
@@ -57,6 +57,8 @@ class Partner(models.Model):
 
         # Compute all work intervals per calendar
         for calendar, resources in resources_by_calendar.items():
+            if not calendar:    # nor has the company one: nothing says that they are away
+                continue
             work_intervals = calendar._work_intervals_batch(start_period, stop_period, resources=resources, tz=timezone(calendar.tz))
             del work_intervals[False]
             # Merge all employees intervals to avoid to compute it multiples times
@@ -72,7 +74,9 @@ class Partner(models.Model):
             for (start, stop, calendar) in calendar_periods:
                 calendar = calendar or self.env.company.resource_calendar_id # No calendar if fully flexible
                 interval = Intervals([(start, stop, self.env['resource.calendar'])])
-                if merge:
+                if not calendar:
+                    calendar_interval = interval
+                elif merge:
                     calendar_interval = interval_by_calendar[calendar]
                 else:
                     calendar_interval = interval_by_calendar[calendar][employee.resource_id.id]
@@ -102,6 +106,8 @@ class Partner(models.Model):
 
     def _interval_to_business_hours(self, working_intervals):
         # This is the format expected by the fullcalendar library to do the overlay
+        if any(stop - start >= timedelta(days=1) for start, stop, _records in working_intervals):
+            return [{"daysOfWeek": list(range(7)), "startTime": "00:00", "endTime": "24:00"}]
         return [{
             "daysOfWeek": [(interval[0].weekday() + 1) % 7],
             "startTime":  interval[0].astimezone(timezone(self.env.user.tz or 'UTC')).strftime("%H:%M"),

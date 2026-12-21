@@ -390,6 +390,8 @@ export class KanbanRecord extends Component {
             context: this.props.record.context,
             JSON,
             luxon,
+            // the "card" templates of the CoreERP board use it too
+            kanban_image: (...args) => getImageSrcFromRecordInfo(this.props.record, ...args),
             read_only_mode: this.props.readonly,
             record: this.dataState.record,
             selection_mode: this.props.forceGlobalClick,
@@ -397,9 +399,6 @@ export class KanbanRecord extends Component {
             __comp__: Object.assign(Object.create(this), { this: this }),
         };
         if (this.props.archInfo.isLegacyArch) {
-            // deprecated, use <field name="" widget="image"/>
-            renderingContext.kanban_image = (...args) =>
-                getImageSrcFromRecordInfo(this.props.record, ...args);
             // deprecated, use context instead
             renderingContext.user_context = user.context;
         }

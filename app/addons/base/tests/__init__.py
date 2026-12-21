@@ -24,6 +24,8 @@ from . import test_ir_actions
 from . import test_ir_asset
 from . import test_ir_attachment
 from . import test_ir_cron
+from . import test_ir_cron_slow
+from . import test_worker_homes
 from . import test_ir_filters
 from . import test_ir_http
 from . import test_ir_mail_server
@@ -65,6 +67,7 @@ from . import test_res_partner
 from . import test_res_partner_bank
 from . import test_res_partner_merge
 from . import test_res_users
+from . import test_pdf_resources
 from . import test_reports
 from . import test_test_retry
 from . import test_test_suite
