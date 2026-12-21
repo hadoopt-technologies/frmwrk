@@ -54,6 +54,69 @@ class TestWorkerHomes(BaseCase):
                 self.homes.give(self._connection(), lane, 0)
         self.assertIn(self._choose(), (self.first, self.second))
 
+    def test_who_has_the_database_serves_it(self):
+        me = self.others[-1]
+        self.assertEqual(self.homes.choose(b'a.example.com', me, True), self.first, "a free home first")
+        for lane in range(6):
+            if lane != me:
+                self.homes.set_busy(lane, True)
+        self.assertIn(self._choose(), (self.first, self.second))
+        self.assertEqual(self.homes.choose(b'a.example.com', me, True), me)
+
+    def _request(self, host):
+        return self._connection(b'GET / HTTP/1.0\r\nHost: %s\r\n\r\n' % host)
+
+    def test_help_in_a_rush_only_with_what_is_loaded(self):
+        for lane in range(6):
+            self.homes.set_busy(lane, lane != 5)
+        for host in (b'a', b'b', b'a'):
+            self.assertTrue(self.homes.give(self._request(host), 1, 0))
+        self.assertIsNone(self.homes.help(5, lambda _host: False))
+        self.assertEqual(self.homes.waiting(1), 3)
+        client = self.homes.help(5, lambda host: host == b'a')
+        self.addCleanup(client.close)
+        self.assertEqual(self.homes.address(client), b'a')
+        self.assertIsNone(self.homes.help(5, lambda host: host == b'a'), "the next one is of a database it has not")
+        self.assertEqual(self.homes.waiting(1), 2)
+        self.assertEqual(self.homes.first_address(1), b'b', "still in its order, and still there")
+
+    def test_help_when_calm(self):
+        self.homes.set_busy(1, True)
+        for _i in range(homes.QUEUE + 1):
+            self.homes.give(self._request(b'a'), 1, 0)
+        client = self.homes.help(5, lambda _host: False)
+        self.addCleanup(client.close)
+        self.assertEqual(self.homes.waiting(1), homes.QUEUE)
+        self.assertIsNone(self.homes.help(5, lambda _host: False), "few enough for the home itself")
+        self.homes.set_busy(1, False)
+        self.assertIsNone(self.homes.help(5, lambda _host: True), "its worker takes it itself")
+
+    def test_help_gives_back_what_it_did_not_look_at(self):
+        """Between the look and the taking somebody else was faster."""
+        for lane in range(6):
+            self.homes.set_busy(lane, lane != 5)
+        self.homes.give(self._request(b'b'), 1, 0)
+        with patch.object(self.homes, 'first_address', return_value=b'a'):
+            self.assertIsNone(self.homes.help(5, lambda host: host == b'a'))
+        self.assertEqual(self.homes.waiting(1), 1)
+        self.assertEqual(self.homes.first_address(1), b'b')
+
+    def test_look_leaves_the_connection_as_it_is(self):
+        fds = len(os.listdir('/proc/self/fd'))
+        client = self._request(b'a')
+        self.homes.give(client, 1, 0)
+        before = len(os.listdir('/proc/self/fd'))
+        for _i in range(50):
+            self.assertEqual(self.homes.first_address(1), b'a')
+        self.assertEqual(len(os.listdir('/proc/self/fd')), before, "no handle is left behind")
+        self.assertGreater(before, fds)
+        self.assertIsNone(self.homes.first_address(2))
+        self.homes.give(self._connection(), 2, 0)
+        self.assertIsNone(self.homes.first_address(2), "silent: no waiting for it")
+        client = self.homes.take(1, 1)
+        self.addCleanup(client.close)
+        self.assertEqual(client.recv(3), b'GET')
+
     def test_nothing_for_who_is_away_or_closed(self):
         self.homes.set_busy(self.first, True)
         self.homes.set_busy(self.second, True)

@@ -1238,6 +1238,7 @@ class WorkerHTTP(Worker):
         self.place = None
         self.not_warm = {}
         self.served = {}        # {database: when somebody asked for it last}
+        self.helped = False     # with the last connection: there may be more
         if multi.homes:
             taken = {worker.place for worker in multi.workers_http.values()}
             self.place = next((place for place in range(multi.homes.size) if place not in taken), None)
@@ -1291,11 +1292,13 @@ class WorkerHTTP(Worker):
             return super().sleep()
         if not self.alive:
             return
+        at = self.multi.homes
         try:
             # not for long: somebody may have to be helped
-            ready = select.select([self.multi.homes.lanes[self.place][1], self.multi.socket, self.wakeup_fd_r], [], [], homes.SOON / 4)
+            timeout = 0 if self.helped else homes.LOOK if at.anybody_waits() else homes.SOON / 4
+            ready = select.select([at.lanes[self.place][1], self.multi.socket, self.wakeup_fd_r], [], [], timeout)
             empty_pipe(self.wakeup_fd_r)
-            if not ready[0]:
+            if not ready[0] and timeout > homes.LOOK:
                 self.warm_up()
         except select.error as e:
             if e.args[0] not in [errno.EINTR]:
@@ -1365,11 +1368,20 @@ class WorkerHTTP(Worker):
             if e.errno not in (errno.EAGAIN, errno.ECONNABORTED):
                 raise
 
+    def has_loaded(self, address):
+        """The database of this address is in the memory of this worker."""
+        db_name = homes.databases and homes.databases().get(address.decode('latin-1'))
+        return bool(db_name) and db_name in Registry.registries
+
     def process_work_at_home(self):
-        """What waits for this worker, else what waits for one that is away, else the next connection: for this worker,
-        or handed to the one that serves its address."""
+        """What waits for this worker, else what waits for one that is away or has too much to do, else the next
+        connection: for this worker, or handed to the one that serves its address."""
         at = self.multi.homes
-        client = at.take(self.place, self.place) or at.take_over(self.place)
+        client = at.take(self.place, self.place)
+        self.helped = False
+        if not client:
+            client = at.take_over(self.place) or at.help(self.place, self.has_loaded)
+            self.helped = bool(client)
         if not client:
             try:
                 client, _addr = self.multi.socket.accept()
@@ -1378,7 +1390,7 @@ class WorkerHTTP(Worker):
                     raise
                 return
             address = at.address(client)
-            place = at.choose(address, self.place) if address else self.place
+            place = at.choose(address, self.place, self.has_loaded(address)) if address else self.place
             if place != self.place and at.give(client, place, self.place):
                 return
         self.process_at_home(client)

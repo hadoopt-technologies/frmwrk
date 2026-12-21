@@ -8,9 +8,12 @@ A free worker still takes the next connection, but looks at the address it is fo
 that serve this address, so that a database is loaded in two workers instead of in all. The rules:
 
 * the first home if it is free, else the second;
-* both have work: the one with less. Others help only when more than ``QUEUE`` wait there and a third of the workers is
-  free, so a server with one busy database uses its workers, but in a rush nobody loads the databases of others: that
-  takes longer than what is waited for, and makes the rush worse;
+* both have work: whoever has the database in memory already and is free. Else the home with less to do. Workers that
+  would have to load the database help only when more than ``QUEUE`` wait there and a third of the workers is free, so a
+  server with one busy database uses its workers, but in a rush nobody loads the databases of others: that takes longer
+  than what is waited for, and makes the rush worse;
+* the same who may help take what waits at a home already, before they take new connections: otherwise the new ones are
+  served at once and those that came in a rush wait behind the two homes, for half a minute with a thousand people;
 * a worker that is at the same request for ``LONG`` seconds (a report) gets nothing more, and what already waits for it is
   taken over by the next free worker; after ``SOON`` seconds already if a third is free.
 
@@ -34,6 +37,7 @@ import struct
 import time
 
 QUEUE = 2       # connections waiting at a home before others help
+LOOK = 0.05     # seconds after which a free worker looks again, while somebody waits at another one
 SOON = 2        # seconds at one request after which a worker counts as away when others are free
 LONG = 6        # the same when they are not: longer than loading a database takes in a rush
 HEAD = 4096     # bytes looked at to find the address
@@ -145,8 +149,8 @@ class Homes:
                 range(self.size), key=lambda lane: hashlib.blake2b(b'%d %s' % (lane, address), digest_size=8).digest())
         return rank
 
-    def choose(self, address, me):
-        """The place that serves the connection; ``me``, who asks, is free."""
+    def choose(self, address, me, loaded=False):
+        """The place that serves the connection; ``me``, who asks, is free; ``loaded``: and has the database."""
         rank = [lane for lane in self.rank(address) if lane == me or self.is_open(lane)]
         load = {lane: 0 if lane == me else self.load(lane) for lane in rank}
         calm = self.calm()
@@ -154,6 +158,8 @@ class Homes:
         for lane in homes:
             if not load[lane]:
                 return lane
+        if loaded:
+            return me
         if homes:
             best = min(homes, key=load.get)
             if load[best] <= QUEUE or not calm:
@@ -191,6 +197,43 @@ class Homes:
             return None
         self._count(1, me, lane)
         return socket.socket(fileno=fds[0])
+
+    def anybody_waits(self):
+        return any(self.waiting(lane) for lane in range(self.size))
+
+    def first_address(self, lane):
+        """The host asked for by the connection that waits longest at ``lane``, which stays there. None: nobody waits,
+        or it is not to be seen."""
+        with contextlib.suppress(OSError):
+            # not socket.recv_fds: it takes flags and ignores them, so it would take the connection away
+            _data, control, _flags, _address = self.lanes[lane][1].recvmsg(1, socket.CMSG_LEN(4), socket.MSG_PEEK)
+            if control:
+                # a second handle of the same connection: nothing is set on it, its worker may be serving it by now
+                with socket.socket(fileno=struct.unpack('i', control[0][2][:4])[0]) as client:
+                    if found := _HOST.search(client.recv(HEAD, socket.MSG_PEEK | socket.MSG_DONTWAIT)):
+                        return found[1].strip().lower()
+        return None
+
+    def help(self, me, has_loaded):
+        """The connection that waits longest at a worker with work, where most wait first, if ``me``, who is free, may
+        serve it: ``has_loaded(address)``, or the server is calm and many wait there."""
+        queues = sorted(((self.waiting(lane), lane) for lane in range(self.size) if lane != me), reverse=True)
+        for waiting, lane in queues:
+            if not waiting:
+                break
+            if not self.busy_for(lane):
+                continue        # takes it itself now
+            many = waiting > QUEUE and self.calm()
+            if not many and not ((address := self.first_address(lane)) and has_loaded(address)):
+                continue
+            if not (client := self.take(lane, me)):
+                continue
+            if many or ((address := self.address(client)) and has_loaded(address)):
+                return client
+            # somebody else took the one looked at, and this is another one
+            if not self.give(client, lane, me):
+                return client
+        return None
 
     def take_over(self, me):
         """A connection that waits for somebody who is away, or None."""
