@@ -4174,7 +4174,7 @@ class MailThread(models.AbstractModel):
         if self:
             link = self[0].get_base_url() + link
 
-        return link
+        return self.env['ir.http']._hide_record_ids(link)
 
     # Notify tools and helpers
     # ------------------------------------------------------------

@@ -1,5 +1,6 @@
 import { registry } from "@web/core/registry";
 import { _t } from "@web/core/l10n/translation";
+import { hideRecordIdsInLink } from "@web/core/browser/record_token";
 import { useInputField } from "../input_field_hook";
 import { standardFieldProps } from "../standard_field_props";
 
@@ -28,7 +29,11 @@ export class UrlField extends Component {
             const regex = /^((ftp|http)s?:\/)?\//i; // http(s)://... ftp(s)://... /...
             value = !regex.test(value) ? `http://${value}` : value;
         }
-        return value;
+        return hideRecordIdsInLink(value);
+    }
+
+    get shownValue() {
+        return hideRecordIdsInLink(this.props.record.data[this.props.name]) || "";
     }
 }
 

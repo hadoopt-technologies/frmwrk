@@ -1,3 +1,4 @@
+import { hideRecordIdsInLink } from "@web/core/browser/record_token";
 import { _t } from "@web/core/l10n/translation";
 import { evaluateBooleanExpr } from "@web/core/py_js/py";
 import { registry } from "@web/core/registry";
@@ -29,6 +30,9 @@ class CopyClipboardField extends Component {
     get fieldProps() {
         return omit(this.props, "string", "disabledExpr");
     }
+    get content() {
+        return hideRecordIdsInLink(this.props.record.data[this.props.name]);
+    }
     get type() {
         return this.props.record.fields[this.props.name].type;
     }
@@ -51,8 +55,15 @@ export class CopyClipboardButtonField extends CopyClipboardField {
     }
 }
 
+/** A link is shown as it is copied. */
+class LinkCharField extends CharField {
+    get formattedValue() {
+        return hideRecordIdsInLink(super.formattedValue);
+    }
+}
+
 export class CopyClipboardCharField extends CopyClipboardField {
-    static components = { Field: CharField, CopyButton };
+    static components = { Field: LinkCharField, CopyButton };
 
     get copyButtonIcon() {
         return "fa-clone";

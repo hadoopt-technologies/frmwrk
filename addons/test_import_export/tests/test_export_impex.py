@@ -4,6 +4,7 @@ from cProfile import Profile
 
 from app import fields, Command
 from app.tests import common
+from app.tools import record_token
 
 
 class CreatorCase(common.TransactionCase):
@@ -256,13 +257,13 @@ class test_m2o(CreatorCase):
     def test_path(self):
         """Can recursively export fields of m2o via path"""
         record = self.env['export.integer'].create({'value': 42})
-        self.assertEqual(self.export(record.id, fields=['value/.id', 'value/value']), [[str(record.id), 42]])
+        self.assertEqual(self.export(record.id, fields=['value/.id', 'value/value']), [[record_token.encode(record.id, self.env['ir.http']._record_url_key()), 42]])
 
     def test_external_id(self):
         record = self.env['export.integer'].create({'value': 42})
         # Expecting the m2o target model name in the external id,
         # not this model's name
-        self.assertRegex(self.export(record.id, fields=['value/id'])[0][0], '__export__.export_integer_%d_[0-9a-f]{8}' % record.id)
+        self.assertRegex(self.export(record.id, fields=['value/id'])[0][0], '__export__.export_integer_[0-9a-z]{13}_[0-9a-f]{8}')
 
     def test_identical(self):
         m2o = self.env['export.integer'].create({'value': 42}).id
@@ -270,7 +271,7 @@ class test_m2o(CreatorCase):
         self.env.invalidate_all()
         xp = [r[0] for r in records._export_rows([['value', 'id']])]
         self.assertEqual(len(xp), 4)
-        self.assertRegex(xp[0], '__export__.export_integer_%d_[0-9a-f]{8}' % m2o)
+        self.assertRegex(xp[0], '__export__.export_integer_[0-9a-z]{13}_[0-9a-f]{8}')
         self.assertEqual(set(xp), {xp[0]})
 
 
@@ -345,16 +346,17 @@ class test_o2m(CreatorCase):
         )
 
     def test_multiple_records_id(self):
+        key = self.env['ir.http']._record_url_key()
         export = self.export(self.commands, fields=['const', 'value/.id'])
         records = self.env['export.one2many.child'].search([])
         self.assertEqual(
             export,
             [
-                [4, str(records[0].id)],
-                ['', str(records[1].id)],
-                ['', str(records[2].id)],
-                ['', str(records[3].id)],
-                ['', str(records[4].id)],
+                [4, record_token.encode(records[0].id, key)],
+                ['', record_token.encode(records[1].id, key)],
+                ['', record_token.encode(records[2].id, key)],
+                ['', record_token.encode(records[3].id, key)],
+                ['', record_token.encode(records[4].id, key)],
             ],
         )
 

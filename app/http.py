@@ -2100,6 +2100,8 @@ class Request:
                     self.session.context['lang'] = (DEFAULT_LANG if DEFAULT_LANG in same else same[0]) if same else (
                         DEFAULT_LANG if DEFAULT_LANG in installed or not installed else installed[0])
                     self.env = app.api.Environment(cr_readwrite, self.session.uid, self.session.context)
+            # the codes that stand for record numbers in our addresses (base/models/ir_http_record_ids.py)
+            self.registry['ir.http']._show_request_record_ids()
             try:
                 rule, args = self.registry['ir.http']._match(self.httprequest.path)
             except NotFound as not_found_exc:

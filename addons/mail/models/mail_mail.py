@@ -368,7 +368,8 @@ class MailMail(models.Model):
         self.ensure_one()
         if tools.is_html_empty(self.body_html):
             return ''
-        return self.env['mail.render.mixin']._replace_local_links(self.body_html)
+        body = self.env['mail.render.mixin']._replace_local_links(self.body_html)
+        return self.env['ir.http']._hide_record_ids_html(body)
 
     def _personalize_outgoing_body(self, body, partner=False, recipients_follower_status=None):
         """ Return a modified body based on the recipient (partner).

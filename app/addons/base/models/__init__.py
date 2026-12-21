@@ -24,6 +24,7 @@ from . import ir_fields
 from . import ir_qweb
 from . import ir_qweb_fields
 from . import ir_http
+from . import ir_http_record_ids
 from . import ir_logging
 from . import ir_module
 from . import ir_demo

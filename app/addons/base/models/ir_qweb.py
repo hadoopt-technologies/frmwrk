@@ -2439,6 +2439,10 @@ class IrQWeb(models.AbstractModel):
         href = str(atts.get('href') or '')
         if MALICIOUS_SCHEMES(WHITESPACE_REGEX.sub('', unquote_plus(href))):
             atts['href'] = ""
+        # no record numbers in the addresses people see (ir_http_record_ids.py)
+        for name in ('href', 'action', 'formaction', 'data-href', 'data-copy'):
+            if atts.get(name):
+                atts[name] = self.env['ir.http']._hide_record_ids(atts[name])
         return atts
 
     def _get_field(self, record, field_name, expression, tagName, field_options, values):

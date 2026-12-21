@@ -5,6 +5,7 @@ import { browser } from "./browser";
 import { isDisplayStandalone } from "@web/core/browser/feature_detection";
 import { slidingWindow } from "@web/core/utils/arrays";
 import { isNumeric } from "@web/core/utils/strings";
+import { hideRecordId, hideRecordIdsInQuery, showRecordIds } from "@web/core/browser/record_token";
 
 // Keys that are serialized in the URL as path segments instead of query string
 export const PATH_KEYS = ["resId", "action", "active_id", "model"];
@@ -35,7 +36,7 @@ function parseString(str) {
     const result = {};
     for (const part of parts) {
         const [key, value] = part.split("=");
-        const decoded = decodeURIComponent(value || "");
+        const decoded = showRecordIds(decodeURIComponent(value || ""));
         result[key] = cast(decoded);
     }
     return result;
@@ -92,7 +93,7 @@ function pathFromActionState(state) {
     const path = [];
     const { action, model, active_id, resId } = state;
     if (active_id && typeof active_id === "number") {
-        path.push(active_id);
+        path.push(hideRecordId(active_id));
     }
     if (action) {
         if (typeof action === "number" || action.includes(".")) {
@@ -110,7 +111,7 @@ function pathFromActionState(state) {
         }
     }
     if (resId && (typeof resId === "number" || resId === "new")) {
-        path.push(resId);
+        path.push(hideRecordId(resId));
     }
     return path.join("/");
 }
@@ -149,7 +150,7 @@ export function stateToUrl(state) {
     if (state.resId && typeof state.resId !== "number" && state.resId !== "new") {
         pathKeysToOmit.splice(pathKeysToOmit.indexOf("resId"), 1);
     }
-    const search = objectToUrlEncodedString(omit(state, ...pathKeysToOmit));
+    const search = objectToUrlEncodedString(hideRecordIdsInQuery(omit(state, ...pathKeysToOmit)));
     const start_url = isScopedApp() ? "scoped_app" : "app";
     return `/${start_url}${path}${search ? `?${search}` : ""}`;
 }
@@ -179,7 +180,7 @@ export function urlToState(urlObj) {
         urlObj.href = url;
     }
 
-    const [prefix, ...splitPath] = urlObj.pathname.split("/").filter(Boolean);
+    const [prefix, ...splitPath] = showRecordIds(urlObj.pathname).split("/").filter(Boolean);
 
     if (["app", "scoped_app"].includes(prefix)) {
         const actionParts = [...splitPath.entries()].filter(
@@ -250,6 +251,16 @@ export function startRouter() {
         // This change should be done only at the first load, and not when clicking on old style internal urls.
         // Or when clicking back/forward on the browser.
         browser.history.replaceState(browser.history.state, null, url.href);
+    } else if (/^\/(app|scoped_app)\//.test(browser.location.pathname)) {
+        // opened by an old link with the record number: the address shows its code from the start
+        const pathname = url.pathname
+            .split("/")
+            .map((part) => (isNumeric(part) ? hideRecordId(part) : part))
+            .join("/");
+        if (pathname !== url.pathname) {
+            url.pathname = pathname;
+            browser.history.replaceState(browser.history.state, null, url.href);
+        }
     }
     pushTimeout = null;
     pushArgs = {

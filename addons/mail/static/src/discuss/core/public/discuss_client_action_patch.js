@@ -2,6 +2,7 @@ import { DiscussClientAction } from "@mail/core/public_web/discuss_client_action
 import { WelcomePage } from "@mail/discuss/core/public/welcome_page";
 import { useState } from "@odoo/owl";
 import { browser } from "@web/core/browser/browser";
+import { hideRecordId, showRecordIds } from "@web/core/browser/record_token";
 import { patch } from "@web/core/utils/patch";
 
 DiscussClientAction.components = { ...DiscussClientAction.components, WelcomePage };
@@ -16,17 +17,17 @@ patch(DiscussClientAction.prototype, {
             browser.history.replaceState(
                 browser.history.state,
                 null,
-                `/discuss/channel/${this.store.discuss_public_thread.id}${browser.location.search}`
+                `/discuss/channel/${hideRecordId(this.store.discuss_public_thread.id)}${browser.location.search}`
             );
         }
         browser.addEventListener("popstate", () => this.restoreDiscussThread(this.props));
     },
     getActiveId() {
         const currentURL = new URL(browser.location);
-        if (!/\/discuss\/channel\/\d+$/.test(currentURL.pathname)) {
-            return null;
-        }
-        return `discuss.channel_${currentURL.pathname.split("/")[3]}`;
+        const part = showRecordIds(currentURL.pathname).match(/\/discuss\/channel\/([^/]+)$/)?.[1];
+        // a guest has no key for the code in the address: it is the channel of this page
+        const id = /^\d+$/.test(part) ? part : part && this.store.discuss_public_thread?.id;
+        return id ? `discuss.channel_${id}` : null;
     },
     async restoreDiscussThread() {
         await super.restoreDiscussThread(...arguments);

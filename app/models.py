@@ -62,6 +62,7 @@ from .tools import (
     ormcache, partition, Query, split_every, unique,
     SQL, sql, groupby,
 )
+from .tools import record_token
 from .tools.lru import LRU
 from .tools.misc import LastOrderedSet, ReversedIterable, unquote
 from .tools.translate import _, LazyTranslate
@@ -1009,8 +1010,13 @@ class BaseModel(metaclass=MetaModel):
             res_id: (module, name)
             for res_id, module, name in cr.fetchall()
         }
+        key = self.env['ir.http']._record_url_hide_key()
+
         def to_xid(record_id):
             (module, name) = xids[record_id]
+            if key and module == modname:
+                # the names made below hold the record number: people see its code, load() takes both
+                name = re.sub(r'_(%d)(?=_[0-9a-f]{8}$)' % record_id, '_' + record_token.encode(record_id, key), name)
             return ('%s.%s' % (module, name)) if module else name
 
         # create missing xml ids
@@ -1068,6 +1074,11 @@ class BaseModel(metaclass=MetaModel):
         """
         import_compatible = self.env.context.get('import_compat', True)
         lines = []
+        # no record numbers in files (ir_http_record_ids.py); load() turns the codes back
+        key = self.env['ir.http']._record_url_hide_key()
+
+        def show_id(number):
+            return record_token.encode(number, key) if key and isinstance(number, int) else str(number)
 
 
         if not _is_toplevel_call:
@@ -1174,7 +1185,7 @@ class BaseModel(metaclass=MetaModel):
                     continue
 
                 if name == '.id':
-                    current[i] = str(record.id)
+                    current[i] = show_id(record.id)
                 elif name == 'id':
                     current[i] = (record._name, record.id)
                 else:
@@ -1193,9 +1204,14 @@ class BaseModel(metaclass=MetaModel):
                     # in order to reproduce the former behavior
                     if not isinstance(value, BaseModel):
                         current[i] = field.convert_to_export(value, record)
+                        if key and value and field_type == 'many2one_reference':
+                            current[i] = show_id(value)
+                        elif key and not import_compatible and isinstance(current[i], str) and '/' in current[i]:
+                            hide = self.env['ir.http']
+                            current[i] = hide._hide_record_ids_text(hide._hide_record_ids(current[i]))
 
                     elif import_compatible and field_type == 'reference':
-                        current[i] = f"{value._name},{value.id}"
+                        current[i] = f"{value._name},{show_id(value.id)}"
 
                     else:
                         primary_done.append(name)
@@ -1305,6 +1321,7 @@ class BaseModel(metaclass=MetaModel):
         sp = cr.savepoint(flush=False)
 
         fields = [fix_import_export_id_paths(f) for f in fields]
+        data = self._load_show_record_ids(fields, data)
         fg = self.fields_get()
 
         ids = []
@@ -1447,6 +1464,50 @@ class BaseModel(metaclass=MetaModel):
             'messages': messages,
             'nextrow': nextrow,
         }
+
+    def _load_show_record_ids(self, field_paths, data):
+        """ The codes that stand for record numbers in an exported file (see ``_export_rows``), turned back.
+
+        Only in the columns that identify a record. A code of another database is left as it is.
+        """
+        columns = {}        # {index: model whose records the cell names by its "id", or None}
+        for index, path in enumerate(field_paths):
+            model = self
+            for name in path:
+                if name in ('id', '.id'):
+                    columns[index] = model if name == 'id' else None
+                    break
+                field = model._fields.get(name) if model is not None and name else None
+                if field is not None and field.type in ('reference', 'many2one_reference'):
+                    columns[index] = None
+                model = self.env[field.comodel_name] if field is not None and field.relational else None
+        key = columns and self.env['ir.http']._record_url_key()
+        if not key:
+            return data
+
+        # the "ID" column of an export, matched with the external id: the record by its external id
+        numbers = defaultdict(set)
+        for row in data:
+            for index, model in columns.items():
+                cell = row[index] if model is not None and index < len(row) else None
+                if isinstance(cell, str) and record_token.TOKEN_RE.fullmatch(cell.strip()):
+                    numbers[model._name].add(record_token.decode(cell.strip(), key))
+        xids = {
+            (name, record.id): xid
+            for name, ids in numbers.items() if self.env[name]._is_an_ordinary_table()
+            for record, xid in self.env[name].browse(ids - {None}).exists().__ensure_xml_id()
+        }
+
+        def show(index, cell):
+            if index not in columns or not isinstance(cell, str):
+                return cell
+            model = columns[index]
+            if model is not None and record_token.TOKEN_RE.fullmatch(cell.strip()):
+                number = record_token.decode(cell.strip(), key)
+                cell = xids.get((model._name, number), cell)
+            return record_token.decode_all(cell, key)
+
+        return [[show(index, cell) for index, cell in enumerate(row)] for row in data]
 
     def _extract_records(self, field_paths, data, log=lambda a: None, limit=float('inf')):
         """ Generates record dicts from the data sequence.
@@ -1612,7 +1673,9 @@ class BaseModel(metaclass=MetaModel):
                 except ValueError:
                     # in case of overridden id column
                     dbid = record['.id']
-                if not self.search([('id', '=', dbid)]):
+                # a text in a normal id column (the code of another database) is no record, not a database error
+                known = isinstance(dbid, int) or self._fields['id'].column_type[0] != 'int4'
+                if not known or not self.search([('id', '=', dbid)]):
                     log(dict(extras,
                         type='error',
                         record=stream_index,

@@ -26,7 +26,7 @@ from app.exceptions import UserError
 from app.tools.translate import _
 from app.tools.image import ImageProcess
 from app.tools.mimetypes import guess_mimetype
-from app.tools import config, DEFAULT_SERVER_DATE_FORMAT, DEFAULT_SERVER_DATETIME_FORMAT, parse_version
+from app.tools import config, record_token, DEFAULT_SERVER_DATE_FORMAT, DEFAULT_SERVER_DATETIME_FORMAT, parse_version
 
 FIELDS_RECURSION_LIMIT = 3
 ERROR_PREVIEW_BYTES = 200
@@ -659,6 +659,12 @@ class Import(models.TransientModel):
         # If all values starts with __export__ this is probably an id
         if all(v.startswith('__export__') for v in values):
             return ['id', 'many2many', 'many2one', 'one2many']
+
+        # the codes that stand for record numbers in an export (base/models/ir_http_record_ids.py)
+        if any(values) and all(record_token.TOKEN_RE.fullmatch(v) for v in values if v):
+            key = self.env['ir.http']._record_url_key()
+            if key and all(record_token.decode(v, key) for v in values if v):
+                return ['id', 'many2many', 'many2one', 'one2many', 'many2one_reference']
 
         # If all values can be cast to int type is either id, float or monetary
         # Exception: if we only have 1 and 0, it can also be a boolean

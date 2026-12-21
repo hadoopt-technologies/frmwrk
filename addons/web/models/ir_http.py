@@ -139,6 +139,8 @@ class Http(models.AbstractModel):
         if request.session.debug:
             session_info['bundle_params']['debug'] = request.session.debug
         if is_internal_user:
+            session_info['record_url_key'] = self._record_url_key()
+            session_info['record_url_hide'] = bool(self._record_url_hide_key())
             # the following is only useful in the context of a webclient bootstrapping
             # but is still included in some other calls (e.g. '/web/session/authenticate')
             # to avoid access errors and unnecessary information, it is only included for users
@@ -211,6 +213,10 @@ class Http(models.AbstractModel):
         }
         if request.session.debug:
             session_info['bundle_params']['debug'] = request.session.debug
+        if session_uid and user._is_internal():
+            # links to the backend made on a portal page (router.js)
+            session_info['record_url_key'] = self._record_url_key()
+            session_info['record_url_hide'] = bool(self._record_url_hide_key())
         if session_uid:
             version_info = app.service.common.exp_version()
             session_info.update({

@@ -21,7 +21,7 @@ function arrayBufferToBase64Url(buffer) {
 async function openDiscussChannel(channelId, action) {
     const discussURLRegexes = [
         new RegExp("/app/discuss"),
-        new RegExp(`/app/\\d+/action-${action}`),
+        new RegExp(`/app/[^/]+/action-${action}`),
         new RegExp(`/app/action-${action}`),
     ];
     let targetClient;

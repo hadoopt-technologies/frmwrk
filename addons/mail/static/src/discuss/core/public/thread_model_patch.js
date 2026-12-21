@@ -1,3 +1,4 @@
+import { hideRecordId } from "@web/core/browser/record_token";
 import { Thread } from "@mail/core/common/thread_model";
 import { browser } from "@web/core/browser/browser";
 
@@ -8,7 +9,7 @@ patch(Thread.prototype, {
         browser.history.pushState(
             browser.history.state,
             null,
-            `/discuss/channel/${this.id}${browser.location.search}`
+            `/discuss/channel/${hideRecordId(this.id)}${browser.location.search}`
         );
     },
 });

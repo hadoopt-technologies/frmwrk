@@ -1,4 +1,5 @@
 import { browser } from "@web/core/browser/browser";
+import { hideRecordId } from "@web/core/browser/record_token";
 import { isMobileOS } from "@web/core/browser/feature_detection";
 import { makeContext } from "@web/core/context";
 import { Dialog } from "@web/core/dialog/dialog";
@@ -165,6 +166,9 @@ export class Many2OneField extends Component {
 
     get relation() {
         return this.props.relation || this.props.record.fields[this.props.name].relation;
+    }
+    hideRecordId(id) {
+        return hideRecordId(id);
     }
     get urlRelation() {
         if (!this.relation.includes(".")) {
