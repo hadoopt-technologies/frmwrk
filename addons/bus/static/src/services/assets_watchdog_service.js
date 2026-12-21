@@ -3,7 +3,31 @@
 import { _t } from "@web/core/l10n/translation";
 import { browser } from "@web/core/browser/browser";
 import { registry } from "@web/core/registry";
-import { session } from "@web/session";
+
+/**
+ * Whether the page runs another edition of the file that was just made. The first page opened after an update makes
+ * the new files itself, so it is told of them although it runs them.
+ *
+ * @param {string} newUrl address of the new file: .../<hash>/<file name>
+ * @param {string[]} pageUrls addresses of the scripts and style sheets of the page
+ * @returns {boolean} false as well when the page does not use that file at all
+ */
+export function isPageOutdated(newUrl, pageUrls) {
+    const parse = (url) => {
+        const [hash, name] = (url || "").split(/[?#]/)[0].split("/").slice(-2);
+        // the dark theme has the same script under its own name
+        return { hash, name: name && name.replace("web.assets_web_dark.min.js", "web.assets_web.min.js") };
+    };
+    const made = parse(newUrl);
+    const used = pageUrls.map(parse).filter(({ name }) => name && name === made.name);
+    return used.length > 0 && !used.some(({ hash }) => hash === made.hash);
+}
+
+function getPageUrls() {
+    return [...document.querySelectorAll("script[src], link[rel=stylesheet][href]")].map(
+        (el) => el.getAttribute("src") || el.getAttribute("href")
+    );
+}
 
 export const assetsWatchdogService = {
     dependencies: ["bus_service", "notification"],
@@ -12,8 +36,8 @@ export const assetsWatchdogService = {
         let isNotificationDisplayed = false;
         let bundleNotifTimerID = null;
 
-        bus_service.subscribe("bundle_changed", ({ server_version }) => {
-            if (server_version !== session.server_version) {
+        bus_service.subscribe("bundle_changed", ({ url }) => {
+            if (isPageOutdated(url, getPageUrls())) {
                 displayBundleChangedNotification();
             }
         });

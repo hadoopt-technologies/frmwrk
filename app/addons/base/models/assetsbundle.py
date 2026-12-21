@@ -20,7 +20,7 @@ except ImportError:
 
 from rjsmin import jsmin as rjsmin
 
-from app import release, SUPERUSER_ID, _
+from app import SUPERUSER_ID, _
 from app.http import request
 from app.tools import (func, misc, transpile_javascript,
     is_odoo_module, SourceMapGenerator, profiler, OrderedSet)
@@ -307,7 +307,7 @@ class AssetsBundle(object):
         # to invite the user to refresh their browser
         if self.env and 'bus.bus' in self.env and self.name in self.TRACKED_BUNDLES:
             self.env['bus.bus']._sendone('broadcast', 'bundle_changed', {
-                'server_version': release.version # Needs to be dynamically imported
+                'url': url,     # a page that already runs this very file has nothing to refresh
             })
             _logger.debug('Asset Changed: bundle: %s -- version: %s', self.name, unique)
 

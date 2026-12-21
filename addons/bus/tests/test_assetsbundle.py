@@ -18,6 +18,8 @@ class BusWebTests(app.tests.HttpCase):
         self.env['ir.attachment'].search([('name', 'ilike', 'web.assets_%')]).unlink()
         self.env.registry.clear_cache()
 
+        app.tests.new_test_user(self.env, 'bus_reader', password='bus_reader-Pw-2026', groups='base.group_user')
+        self.authenticate('bus_reader', 'bus_reader-Pw-2026')     # also holds the database, on a server with several
         sendones = []
         def patched_sendone(self, channel, notificationType, message):
             """ Control API and number of messages posted to the bus linked to
@@ -38,7 +40,10 @@ class BusWebTests(app.tests.HttpCase):
             2,
             'Received %s' % '\n'.join('%s - %s' % (tmp[0], tmp[1]) for tmp in sendones)
         )
+        page = self.url_open('/app').text
         for (channel, message) in sendones:
             self.assertEqual(channel, 'broadcast')
             self.assertEqual(len(message), 1)
-            self.assertTrue(isinstance(message.get('server_version'), str))
+            self.assertRegex(message['url'], r'^/web/assets/[0-9a-f]+/web\.assets_web\.min\.(js|css)$')
+            # the page opened next runs these very files: it is not asked to refresh (assets_watchdog_service.js)
+            self.assertIn(message['url'], page)
